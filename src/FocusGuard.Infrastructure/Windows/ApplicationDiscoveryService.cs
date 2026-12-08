@@ -120,10 +120,63 @@ public sealed class ApplicationDiscoveryService
         LegacyBackgroundHelperNames.Contains(entry.Name)
         || LegacyBackgroundHelperNames.Contains(Path.GetFileNameWithoutExtension(entry.ExecutablePath));
 
+    private static readonly HashSet<string> GenericDescriptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Electron", "Chromium", "CefSharp.BrowserSubprocess", "Java(TM) Platform SE binary", "Application"
+    };
+
     public static string GetFriendlyName(string executablePath)
     {
-        var description = FileVersionInfo.GetVersionInfo(executablePath).FileDescription?.Trim();
-        return !string.IsNullOrWhiteSpace(description) ? description : Path.GetFileNameWithoutExtension(executablePath);
+        var fileName = Path.GetFileNameWithoutExtension(executablePath);
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(executablePath);
+            var description = info.FileDescription?.Trim();
+            if (!string.IsNullOrWhiteSpace(description) && !GenericDescriptions.Contains(description)) return description;
+            var product = info.ProductName?.Trim();
+            if (!string.IsNullOrWhiteSpace(product) && !GenericDescriptions.Contains(product)) return product;
+        }
+        catch (FileNotFoundException) { }
+        return fileName;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex VersionedFolder =
+        new(@"\\app-\d+(\.\d+)*[^\\]*\\", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Self-updating apps (Discord, GitHub Desktop, Slack…) live in app-1.2.3 folders that change on every update.
+    /// This maps those paths to one stable key so a whitelisted app stays whitelisted after it updates.
+    /// </summary>
+    public static string NormalizeVersionedPath(string path) => VersionedFolder.Replace(path, @"\app-*\");
+
+    /// <summary>Finds the current install for a saved path whose versioned folder no longer exists.</summary>
+    public static string ResolveCurrentPath(string path)
+    {
+        if (File.Exists(path)) return path;
+        var match = VersionedFolder.Match(path);
+        if (!match.Success) return path;
+        try
+        {
+            var root = path[..match.Index];
+            var rest = path[(match.Index + match.Length)..];
+            if (!Directory.Exists(root)) return path;
+            return Directory.GetDirectories(root, "app-*")
+                .Select(directory => Path.Combine(directory, rest))
+                .Where(File.Exists)
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault() ?? path;
+        }
+        catch (IOException) { return path; }
+        catch (UnauthorizedAccessException) { return path; }
+    }
+
+    /// <summary>Returns a better display name for entries saved with a generic or bare file name.</summary>
+    public static string GetDisplayName(ApplicationEntry entry)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(entry.ExecutablePath);
+        var weak = string.IsNullOrWhiteSpace(entry.Name) || GenericDescriptions.Contains(entry.Name) || entry.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase);
+        var current = ResolveCurrentPath(entry.ExecutablePath);
+        return weak && File.Exists(current) ? GetFriendlyName(current) : entry.Name;
     }
 
     private static ApplicationEntry? TryCreateEntry(Process process)

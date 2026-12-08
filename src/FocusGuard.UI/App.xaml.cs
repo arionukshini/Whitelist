@@ -13,22 +13,18 @@ namespace FocusGuard.UI;
 
 public partial class App : System.Windows.Application
 {
-    private static readonly string PreferencesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FocusGuard", "preferences.json");
-    private static readonly SemaphoreSlim PreferencesGate = new(1, 1);
-    private static string _themePreference = "System";
-    private static bool _preventEarlyEnd;
-    public static string ThemePreference => _themePreference;
-    public static bool PreventEarlyEnd => _preventEarlyEnd;
+    public static AppPreferences Preferences { get; private set; } = new();
     public static event Action<bool>? ThemeChanged;
     public static bool IsDarkTheme => Current.Resources["BgBrush"] is System.Windows.Media.SolidColorBrush brush && brush.Color.R < 128;
     private ServiceProvider? _serviceProvider;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
+    private const string ShowWindowSignal = @"Local\WhitelistLockIn.Show";
     private Mutex? _singleInstance;
+    private EventWaitHandle? _showSignal;
     private bool _isExiting;
 
     public static void ApplyTheme(string preference)
     {
-        _themePreference = preference;
         var dark = preference == "Dark" || (preference == "System" && !IsWindowsLightTheme());
         var uri = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative);
         var next = new ResourceDictionary { Source = uri };
@@ -36,25 +32,6 @@ public partial class App : System.Windows.Application
         dictionaries.Clear();
         dictionaries.Add(next);
         ThemeChanged?.Invoke(dark);
-    }
-
-    public static void SetPreventEarlyEnd(bool prevent)
-    {
-        _preventEarlyEnd = prevent;
-        _ = SavePreferencesAsync();
-    }
-
-    public static async Task SavePreferencesAsync()
-    {
-        await PreferencesGate.WaitAsync();
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(PreferencesPath)!);
-            await File.WriteAllTextAsync(PreferencesPath, JsonSerializer.Serialize(new { Theme = _themePreference, PreventEarlyEnd = _preventEarlyEnd }));
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        finally { PreferencesGate.Release(); }
     }
 
     private static bool IsWindowsLightTheme()
@@ -65,20 +42,6 @@ public partial class App : System.Windows.Application
             return Convert.ToInt32(key?.GetValue("AppsUseLightTheme") ?? 0) != 0;
         }
         catch { return false; }
-    }
-
-    private static async Task<(string Theme, bool PreventEarlyEnd)> LoadPreferencesAsync()
-    {
-        try
-        {
-            if (!File.Exists(PreferencesPath)) return ("System", false);
-            using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(PreferencesPath));
-            var root = doc.RootElement;
-            var theme = root.TryGetProperty("Theme", out var themeElement) ? themeElement.GetString() : null;
-            var prevent = root.TryGetProperty("PreventEarlyEnd", out var preventElement) && preventElement.ValueKind == JsonValueKind.True;
-            return (theme is "Light" or "Dark" ? theme : "System", prevent);
-        }
-        catch { return ("System", false); }
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -100,9 +63,8 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var preferences = await LoadPreferencesAsync();
-        _preventEarlyEnd = preferences.PreventEarlyEnd;
-        ApplyTheme(preferences.Theme);
+        Preferences = AppPreferences.Load();
+        ApplyTheme(Preferences.Theme);
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         try { NativeMessagingRegistration.RegisterIfHostIsInstalled(); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
@@ -110,7 +72,16 @@ public partial class App : System.Windows.Application
         _singleInstance = new Mutex(true, "Local\\WhitelistLockIn", out var createdNew);
         if (!createdNew)
         {
-            System.Windows.MessageBox.Show("Whitelist Lock In is already running. Use its notification area icon to reopen it.", "Whitelist Lock In", MessageBoxButton.OK, MessageBoxImage.Information);
+            // Ask the running copy to show its window instead of opening a second one.
+            try
+            {
+                using var show = EventWaitHandle.OpenExisting(ShowWindowSignal);
+                show.Set();
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                System.Windows.MessageBox.Show("Whitelist Lock In is already running. Use its notification area icon to reopen it.", "Whitelist Lock In", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             Shutdown();
             return;
         }
@@ -140,7 +111,7 @@ public partial class App : System.Windows.Application
                 args.Cancel = true;
                 window.Hide();
                 var text = viewModel.IsSessionActive
-                    ? "Focus mode continues in the background. Open the tray icon to return."
+                    ? "Your session keeps running in the background. Open the tray icon to return."
                     : "Whitelist Lock In is still running in the notification area.";
                 _trayIcon?.ShowBalloonTip(1800, "Whitelist Lock In", text, System.Windows.Forms.ToolTipIcon.Info);
             }
@@ -154,7 +125,7 @@ public partial class App : System.Windows.Application
         };
         var menuHeading = new System.Windows.Forms.ToolStripMenuItem("WHITELIST LOCK IN") { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 7, 10, 7) };
         menu.Items.Add(menuHeading);
-        var status = new System.Windows.Forms.ToolStripMenuItem(viewModel.IsSessionActive ? $"Focus active · {viewModel.RemainingText} remaining" : "Ready when you are") { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 6, 10, 6) };
+        var status = new System.Windows.Forms.ToolStripMenuItem(viewModel.TrayStatusText) { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 6, 10, 6) };
         menu.Items.Add(status);
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         var openItem = new System.Windows.Forms.ToolStripMenuItem("Open Whitelist Lock In", null, (_, _) =>
@@ -164,8 +135,8 @@ public partial class App : System.Windows.Application
             window.Activate();
         }) { Padding = new System.Windows.Forms.Padding(10, 8, 10, 8) };
         menu.Items.Add(openItem);
-        var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit") { ToolTipText = "Available after the focus session ends.", Padding = new System.Windows.Forms.Padding(10, 8, 10, 8) };
-        exitItem.Click += async (_, _) =>
+        var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit") { ToolTipText = "Available after the session ends.", Padding = new System.Windows.Forms.Padding(10, 8, 10, 8) };
+        exitItem.Click += (_, _) =>
         {
             if (viewModel.IsSessionActive) return;
             _isExiting = true;
@@ -174,7 +145,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(exitItem);
         menu.Opening += (_, _) =>
         {
-            status.Text = viewModel.IsSessionActive ? $"Focus active · {viewModel.RemainingText} remaining" : "Ready when you are";
+            status.Text = viewModel.TrayStatusText;
             exitItem.Enabled = !viewModel.IsSessionActive;
             var background = ((System.Windows.Media.SolidColorBrush)Current.Resources["PanelBrush"]).Color;
             var foreground = ((System.Windows.Media.SolidColorBrush)Current.Resources["InkBrush"]).Color;
@@ -190,18 +161,39 @@ public partial class App : System.Windows.Application
             ContextMenuStrip = menu,
             Visible = true
         };
+        viewModel.NotificationRequested += (title, text) =>
+            _trayIcon?.ShowBalloonTip(3000, title, text, System.Windows.Forms.ToolTipIcon.Info);
         _trayIcon.DoubleClick += (_, _) =>
         {
             window.Show();
             window.WindowState = WindowState.Normal;
             window.Activate();
         };
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowSignal);
+        var signal = _showSignal;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                while (signal.WaitOne())
+                {
+                    if (_isExiting) return;
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        window.Show();
+                        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                        window.Activate();
+                    });
+                }
+            }
+            catch (ObjectDisposedException) { }
+        });
         window.Show();
     }
 
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (_themePreference == "System") Current.Dispatcher.BeginInvoke(() => ApplyTheme("System"));
+        if (Preferences.Theme == "System") Current.Dispatcher.BeginInvoke(() => ApplyTheme("System"));
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -213,6 +205,7 @@ public partial class App : System.Windows.Application
         }
         _serviceProvider?.Dispose();
         _singleInstance?.Dispose();
+        _showSignal?.Dispose();
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         base.OnExit(e);
     }

@@ -107,7 +107,7 @@ public sealed class ProcessEnforcementService : IDisposable
             }
 
             _allowedPaths = active.Applications
-                .Select(x => Path.GetFullPath(x.ApplicationEntry.ExecutablePath))
+                .Select(x => ApplicationDiscoveryService.NormalizeVersionedPath(Path.GetFullPath(x.ApplicationEntry.ExecutablePath)))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var allowed = _allowedPaths;
             using var currentProcess = Process.GetCurrentProcess();
@@ -165,7 +165,7 @@ public sealed class ProcessEnforcementService : IDisposable
             }
 
             var fullPath = Path.GetFullPath(path);
-            if (allowedPaths.Contains(fullPath) || !ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, fullPath, process.MainWindowTitle))
+            if (allowedPaths.Contains(ApplicationDiscoveryService.NormalizeVersionedPath(fullPath)) || !ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, fullPath, process.MainWindowTitle))
             {
                 return null;
             }

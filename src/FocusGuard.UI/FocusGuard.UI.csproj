@@ -28,6 +28,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\WhitelistLockIn.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\FocusGuard.BrowserExtension\**\*">
       <Link>BrowserExtension\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
