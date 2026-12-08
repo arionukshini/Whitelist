@@ -1,10 +1,18 @@
 using FocusGuard.Core.Models;
+using FocusGuard.Core.Services;
 using FocusGuard.Infrastructure.Persistence;
 using FocusGuard.Infrastructure.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace FocusGuard.Enforcement;
+
+public enum BlockingStyle
+{
+    Close = 0,
+    Minimize = 1
+}
 
 public sealed class ProcessEnforcementService : IDisposable
 {
@@ -30,6 +38,12 @@ public sealed class ProcessEnforcementService : IDisposable
 
     public bool IsRunning => _running;
 
+    /// <summary>Whether apps outside the whitelist are closed or only minimized.</summary>
+    public BlockingStyle Style { get; set; } = BlockingStyle.Close;
+
+    /// <summary>Raised on a worker thread with the app name each time a non-whitelisted app is closed or minimized.</summary>
+    public event Action<string>? ApplicationBlocked;
+
     public async Task RefreshAsync()
     {
         using var scope = _scopeFactory.CreateScope();
@@ -45,7 +59,7 @@ public sealed class ProcessEnforcementService : IDisposable
     {
         await RefreshAsync();
         _running = true;
-        _timer.Change(TimeSpan.Zero, TimeSpan.FromSeconds(3));
+        _timer.Change(TimeSpan.Zero, TimeSpan.FromSeconds(2));
     }
 
     public void Stop()
@@ -87,18 +101,35 @@ public sealed class ProcessEnforcementService : IDisposable
                 return;
             }
 
+            if (!FocusSchedule.IsBlocking(active, DateTimeOffset.Now))
+            {
+                return;
+            }
+
             _allowedPaths = active.Applications
                 .Select(x => Path.GetFullPath(x.ApplicationEntry.ExecutablePath))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var allowed = _allowedPaths;
             using var currentProcess = Process.GetCurrentProcess();
             var currentSessionId = currentProcess.SessionId;
+            var blocked = new List<string>();
             foreach (var process in Process.GetProcesses())
             {
                 using (process)
                 {
-                    RestrictIfNeeded(process, allowed, currentSessionId);
+                    var name = RestrictIfNeeded(process, allowed, currentSessionId);
+                    if (name is not null) blocked.Add(name);
                 }
+            }
+
+            if (blocked.Count > 0)
+            {
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    var store = scope.ServiceProvider.GetRequiredService<FocusGuardStore>();
+                    foreach (var _ in blocked) await store.RecordBlockedApplicationAsync(active.Id);
+                }
+                foreach (var name in blocked.Distinct(StringComparer.OrdinalIgnoreCase)) ApplicationBlocked?.Invoke(name);
             }
         }
         catch
@@ -111,42 +142,60 @@ public sealed class ProcessEnforcementService : IDisposable
         }
     }
 
-    private void RestrictIfNeeded(Process process, HashSet<string> allowedPaths, int currentSessionId)
+    /// <returns>The blocked app's name, or null when the process was left alone.</returns>
+    private string? RestrictIfNeeded(Process process, HashSet<string> allowedPaths, int currentSessionId)
     {
         try
         {
-            if (ProtectedProcessNames.Contains(process.ProcessName))
+            if (ProtectedProcessNames.Contains(process.ProcessName) || process.Id == Environment.ProcessId)
             {
-                return;
+                return null;
             }
 
-            if (process.Id == Environment.ProcessId)
+            var window = process.MainWindowHandle;
+            if (process.SessionId != currentSessionId || window == IntPtr.Zero)
             {
-                return;
-            }
-
-            if (process.SessionId != currentSessionId || process.MainWindowHandle == IntPtr.Zero)
-            {
-                return;
+                return null;
             }
 
             var path = process.MainModule?.FileName;
             if (string.IsNullOrWhiteSpace(path) || IsProtectedLocation(path))
             {
-                return;
+                return null;
             }
 
             var fullPath = Path.GetFullPath(path);
-            if (!allowedPaths.Contains(fullPath) && ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, fullPath, process.MainWindowTitle))
+            if (allowedPaths.Contains(fullPath) || !ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, fullPath, process.MainWindowTitle))
+            {
+                return null;
+            }
+
+            if (Style == BlockingStyle.Minimize)
+            {
+                if (IsIconic(window)) return null;
+                ShowWindow(window, SwMinimize);
+            }
+            else
             {
                 process.Kill(entireProcessTree: true);
             }
+
+            return ApplicationDiscoveryService.GetFriendlyName(fullPath);
         }
         catch
         {
             // Process access can fail for elevated or protected processes. Leave those alone.
+            return null;
         }
     }
+
+    private const int SwMinimize = 6;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     private static bool IsProtectedLocation(string path)
     {

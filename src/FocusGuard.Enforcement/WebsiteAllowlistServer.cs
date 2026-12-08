@@ -1,3 +1,4 @@
+using FocusGuard.Core.Services;
 using FocusGuard.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
@@ -124,11 +125,7 @@ public sealed class WebsiteAllowlistServer : IDisposable
             await store.CompleteExpiredSessionsAsync();
             var active = await store.GetActiveSessionAsync();
             Interlocked.Exchange(ref _lastExtensionRequestUtcTicks, DateTimeOffset.UtcNow.UtcTicks);
-            var payload = active is null ? SessionResponse.Inactive : new SessionResponse(
-                true,
-                active.Name,
-                active.EndTime,
-                active.Websites.Select(x => new WebsiteResponse(x.WebsiteRule.Domain, x.WebsiteRule.IncludeSubdomains)).ToArray());
+            var payload = BrowserSessionPayload.From(active, DateTimeOffset.Now);
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             await WriteResponseAsync(stream, 200, "OK", json, trustedOrigin, cancellationToken);
         }
@@ -175,11 +172,4 @@ public sealed class WebsiteAllowlistServer : IDisposable
         _cancellation?.Dispose();
         _cancellation = null;
     }
-
-    private sealed record SessionResponse(bool Active, string? Name, DateTimeOffset? EndTime, IReadOnlyList<WebsiteResponse> Websites)
-    {
-        public static readonly SessionResponse Inactive = new(false, null, null, []);
-    }
-
-    private sealed record WebsiteResponse(string Domain, bool IncludeSubdomains);
 }

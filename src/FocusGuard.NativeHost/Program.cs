@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
-using FocusGuard.Core.Models;
+using FocusGuard.Core.Services;
 using FocusGuard.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,13 +51,13 @@ static async Task<bool> ReadExactlyAsync(Stream stream, Memory<byte> buffer)
     return true;
 }
 
-static async Task<SessionPayload> ReadSessionAsync()
+static async Task<BrowserSessionPayload> ReadSessionAsync()
 {
     var databasePath = DatabasePaths.DefaultDatabasePath;
     if (!File.Exists(databasePath))
     {
         MarkConnected();
-        return SessionPayload.Inactive;
+        return BrowserSessionPayload.Inactive;
     }
 
     var options = new DbContextOptionsBuilder<FocusGuardDbContext>()
@@ -68,10 +68,7 @@ static async Task<SessionPayload> ReadSessionAsync()
     await store.CompleteExpiredSessionsAsync();
     var session = await store.GetActiveSessionAsync();
     MarkConnected();
-    return session is null
-        ? SessionPayload.Inactive
-        : new SessionPayload(true, session.Name, session.EndTime,
-            session.Websites.Select(website => new WebsitePayload(website.WebsiteRule.Domain, website.WebsiteRule.IncludeSubdomains)).ToArray());
+    return BrowserSessionPayload.From(session, DateTimeOffset.Now);
 }
 
 static void MarkConnected()
@@ -84,10 +81,3 @@ static void MarkConnected()
     catch (IOException) { }
     catch (UnauthorizedAccessException) { }
 }
-
-sealed record SessionPayload(bool Active, string? Name, DateTimeOffset? EndTime, IReadOnlyList<WebsitePayload> Websites)
-{
-    public static readonly SessionPayload Inactive = new(false, null, null, []);
-}
-
-sealed record WebsitePayload(string Domain, bool IncludeSubdomains);

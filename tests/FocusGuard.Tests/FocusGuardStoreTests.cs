@@ -126,6 +126,62 @@ public sealed class FocusGuardStoreTests
         }
     }
 
+    [Fact]
+    public async Task UntilRestartSession_EndsWhenTheBootChanges()
+    {
+        var databasePath = CreateDatabasePath();
+        try
+        {
+            await using var context = CreateContext(databasePath);
+            var store = new FocusGuardStore(context);
+            await store.InitializeAsync();
+            var app = await store.AddApplicationAsync("Editor", @"C:\Program Files\Editor\Editor.exe");
+            var session = await store.StartSessionAsync(null, "Focus mode",
+                new FocusGuard.Core.Services.SessionOptions(TimeSpan.Zero, UntilRestart: true), [app.Id], []);
+
+            await store.CompleteExpiredSessionsAsync();
+            Assert.NotNull(await store.GetActiveSessionAsync());
+
+            session.BootTicks -= TimeSpan.FromHours(3).Ticks;
+            await context.SaveChangesAsync();
+            await store.CompleteExpiredSessionsAsync();
+            Assert.Null(await store.GetActiveSessionAsync());
+        }
+        finally
+        {
+            DeleteDatabase(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AddsBreakColumnsToAnOlderSessionTable()
+    {
+        var databasePath = CreateDatabasePath();
+        try
+        {
+            await using (var oldContext = CreateContext(databasePath))
+            {
+                await new FocusGuardStore(oldContext).InitializeAsync();
+                foreach (var column in new[] { "UntilRestart", "BootTicks", "BreakMode", "WorkMinutes", "BreakMinutes", "AllowanceMinutes" })
+                    await oldContext.Database.ExecuteSqlRawAsync($"ALTER TABLE FocusSessions DROP COLUMN {column}");
+            }
+
+            await using var migratedContext = CreateContext(databasePath);
+            var store = new FocusGuardStore(migratedContext);
+            await store.InitializeAsync();
+            var app = await store.AddApplicationAsync("Editor", @"C:\Program Files\Editor\Editor.exe");
+            await store.StartSessionAsync(null, "Focus mode",
+                new FocusGuard.Core.Services.SessionOptions(TimeSpan.FromMinutes(30), BreakMode: FocusGuard.Core.Models.BreakMode.Pomodoro), [app.Id], []);
+            var active = await store.GetActiveSessionAsync();
+            Assert.Equal(FocusGuard.Core.Models.BreakMode.Pomodoro, active!.BreakMode);
+            Assert.Equal(25, active.WorkMinutes);
+        }
+        finally
+        {
+            DeleteDatabase(databasePath);
+        }
+    }
+
     private static FocusGuardDbContext CreateContext(string path) => new(
         new DbContextOptionsBuilder<FocusGuardDbContext>()
             .UseSqlite($"Data Source={path};Pooling=False")

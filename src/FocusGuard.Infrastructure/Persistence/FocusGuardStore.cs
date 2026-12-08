@@ -17,37 +17,45 @@ public sealed class FocusGuardStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_db.Database.GetDbConnection().DataSource)!);
         await _db.Database.EnsureCreatedAsync();
-        await EnsureApplicationSourceColumnAsync();
+        await EnsureColumnsAsync();
         await CompleteExpiredSessionsAsync();
     }
 
-    private async Task EnsureApplicationSourceColumnAsync()
+    private async Task EnsureColumnsAsync()
     {
         await _db.Database.OpenConnectionAsync();
         try
         {
-            var connection = _db.Database.GetDbConnection();
-            await using var check = connection.CreateCommand();
-            check.CommandText = "PRAGMA table_info('Applications')";
-            await using var reader = await check.ExecuteReaderAsync();
-            var hasSource = false;
-            while (await reader.ReadAsync())
-            {
-                if (reader.GetString(1).Equals("Source", StringComparison.OrdinalIgnoreCase)) hasSource = true;
-            }
-
-            await reader.DisposeAsync();
-            if (!hasSource)
-            {
-                await using var alter = connection.CreateCommand();
-                alter.CommandText = "ALTER TABLE Applications ADD COLUMN Source INTEGER NOT NULL DEFAULT 0";
-                await alter.ExecuteNonQueryAsync();
-            }
+            await EnsureColumnAsync("Applications", "Source", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "UntilRestart", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "BootTicks", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "BreakMode", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "WorkMinutes", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "BreakMinutes", "INTEGER NOT NULL DEFAULT 0");
+            await EnsureColumnAsync("FocusSessions", "AllowanceMinutes", "INTEGER NOT NULL DEFAULT 0");
         }
         finally
         {
             await _db.Database.CloseConnectionAsync();
         }
+    }
+
+    private async Task EnsureColumnAsync(string table, string column, string definition)
+    {
+        var connection = _db.Database.GetDbConnection();
+        await using (var check = connection.CreateCommand())
+        {
+            check.CommandText = $"PRAGMA table_info('{table}')";
+            await using var reader = await check.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (reader.GetString(1).Equals(column, StringComparison.OrdinalIgnoreCase)) return;
+            }
+        }
+
+        await using var alter = connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
+        await alter.ExecuteNonQueryAsync();
     }
 
     public Task<List<ApplicationEntry>> GetApplicationsAsync() =>
@@ -181,7 +189,10 @@ public sealed class FocusGuardStore
         return profile;
     }
 
-    public async Task<FocusSession> StartSessionAsync(int? profileId, string name, TimeSpan duration, IEnumerable<int> applicationIds, IEnumerable<int> websiteIds)
+    public Task<FocusSession> StartSessionAsync(int? profileId, string name, TimeSpan duration, IEnumerable<int> applicationIds, IEnumerable<int> websiteIds) =>
+        StartSessionAsync(profileId, name, new SessionOptions(duration), applicationIds, websiteIds);
+
+    public async Task<FocusSession> StartSessionAsync(int? profileId, string name, SessionOptions options, IEnumerable<int> applicationIds, IEnumerable<int> websiteIds)
     {
         await CompleteExpiredSessionsAsync();
 
@@ -191,13 +202,20 @@ public sealed class FocusGuardStore
             active.Status = FocusSessionStatus.Cancelled;
         }
 
+        var now = DateTimeOffset.Now;
         var session = new FocusSession
         {
             ProfileId = profileId,
             Name = name.Trim(),
-            StartTime = DateTimeOffset.Now,
-            EndTime = DateTimeOffset.Now.Add(duration),
-            Status = FocusSessionStatus.Active
+            StartTime = now,
+            EndTime = now.Add(options.UntilRestart ? SessionOptions.UntilRestartLimit : options.Duration),
+            Status = FocusSessionStatus.Active,
+            UntilRestart = options.UntilRestart,
+            BootTicks = SystemBoot.CurrentBootTicks,
+            BreakMode = options.BreakMode,
+            WorkMinutes = options.BreakMode == BreakMode.Pomodoro ? Math.Clamp(options.WorkMinutes, 1, 240) : 0,
+            BreakMinutes = options.BreakMode == BreakMode.Pomodoro ? Math.Clamp(options.BreakMinutes, 1, 120) : 0,
+            AllowanceMinutes = options.BreakMode == BreakMode.Allowance ? Math.Clamp(options.AllowanceMinutes, 1, 240) : 0
         };
 
         session.Applications.AddRange(applicationIds.Distinct().Select(id => new SessionApplication { ApplicationEntryId = id }));
@@ -205,6 +223,14 @@ public sealed class FocusGuardStore
         _db.FocusSessions.Add(session);
         await _db.SaveChangesAsync();
         return session;
+    }
+
+    public async Task RecordBlockedApplicationAsync(int sessionId)
+    {
+        var session = await _db.FocusSessions.FindAsync(sessionId);
+        if (session is null || session.Status != FocusSessionStatus.Active) return;
+        session.BlockedApplicationAttempts++;
+        await _db.SaveChangesAsync();
     }
 
     public async Task EndActiveSessionAsync(FocusSessionStatus status = FocusSessionStatus.Cancelled)
@@ -226,7 +252,7 @@ public sealed class FocusGuardStore
             .Where(x => x.Status == FocusSessionStatus.Active)
             .ToListAsync();
         var expired = activeSessions
-            .Where(x => x.EndTime <= now)
+            .Where(x => x.EndTime <= now || (x.UntilRestart && !SystemBoot.IsSameBoot(x.BootTicks)))
             .ToList();
 
         foreach (var session in expired)
