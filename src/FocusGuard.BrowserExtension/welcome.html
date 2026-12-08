@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome · Whitelist Lock In</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="blocked.css">
+  <style>
+    .steps { display: grid; gap: 12px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .steps li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--raised); }
+    .steps .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--track); font-size: 12px; font-weight: 700; }
+    .steps li.done .mark { background: var(--accent); color: #fff; }
+    .steps strong { display: block; }
+    .steps p { margin: 2px 0 0; font-size: 13px; }
+    #error { margin: 14px 0 0; font-size: 12px; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><img src="icons/icon-48.png" alt=""><div><strong>Whitelist Lock In</strong><small>Browser extension</small></div></div>
+    <h1>You're almost set.</h1>
+    <p class="lead muted">This extension enforces the websites you allow in the desktop app.</p>
+    <ol class="steps">
+      <li id="step-installed" class="done"><span class="mark">✓</span><div><strong>Extension installed</strong><p class="muted">Pin it from the puzzle icon to see your time left at a glance.</p></div></li>
+      <li id="step-connected"><span class="mark">2</span><div><strong id="connect-title">Connecting to Whitelist Lock In…</strong><p class="muted" id="connect-detail">Keep the desktop app running.</p></div></li>
+    </ol>
+    <p id="error" class="muted" hidden></p>
+    <div class="actions"><button id="retry" class="button" type="button" hidden>Try again</button></div>
+  </main>
+  <script src="connect.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

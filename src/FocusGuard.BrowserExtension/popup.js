@@ -1,102 +1,98 @@
-const nativeHostName = "com.whitelistlockin.host";
-const sessionEndpoint = "http://127.0.0.1:47837/api/session";
-const status = document.querySelector("#status");
-const dot = document.querySelector("#dot");
-const sessionTitle = document.querySelector("#session");
-const detail = document.querySelector("#detail");
+const statusText = document.querySelector("#status");
+const state = document.querySelector("#state");
+const stateText = document.querySelector("#state-text");
 const remaining = document.querySelector("#remaining");
+const detail = document.querySelector("#detail");
+const progress = document.querySelector("#progress");
+const sitesCard = document.querySelector("#sites-card");
 const sites = document.querySelector("#sites");
 const hint = document.querySelector("#hint");
 const connectButton = document.querySelector("#connect");
+let currentSession;
+let ticker;
 
-function formatTime(endTime) {
-  const ms = Date.parse(endTime) - Date.now();
-  if (!Number.isFinite(ms) || ms <= 0) return "00:00:00";
-  const seconds = Math.floor(ms / 1000);
-  return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
-    .map(value => String(value).padStart(2, "0")).join(":");
+function setState(kind, text) {
+  state.className = `pill ${kind}`;
+  stateText.textContent = text;
 }
 
-function render(session, connection) {
-  status.textContent = "Desktop connected";
-  dot.classList.add("on");
-  connectButton.hidden = true;
-  hint.textContent = connection?.transport === "loopback"
-    ? "Connected through the local browser fallback."
-    : "Your desktop app manages website rules.";
-  if (session?.active && Date.parse(session.endTime) > Date.now()) {
-    sessionTitle.textContent = session.name || "Focus session active";
-    detail.textContent = "Website rules are being enforced for this session.";
-    remaining.textContent = formatTime(session.endTime);
-    sites.textContent = String(session.websites?.length ?? 0);
+function renderSites(session) {
+  sites.replaceChildren(...(session.websites || []).map(site => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `https://${site.domain}/`;
+    link.target = "_blank";
+    link.textContent = site.domain;
+    item.append(link);
+    return item;
+  }));
+  sitesCard.hidden = !session.active || !session.websites?.length;
+}
+
+function tick() {
+  const session = currentSession;
+  if (!session?.active || !(Date.parse(session.endTime) > Date.now())) {
+    setState("", "No active session");
+    remaining.textContent = "--:--:--";
+    detail.textContent = "Start a session from Whitelist Lock In on your PC.";
+    progress.hidden = true;
+    sitesCard.hidden = true;
+    return;
+  }
+
+  const blocking = isBlockingNow(session);
+  setState(blocking ? "on" : "break", blocking ? "Locked in" : "On a break");
+  const start = Date.parse(session.startTime);
+  const end = Date.parse(session.endTime);
+  if (session.untilRestart) {
+    remaining.textContent = formatClock(Date.now() - start);
+    detail.textContent = "Elapsed · ends when you restart your PC";
+    progress.hidden = true;
   } else {
-    sessionTitle.textContent = "No active session";
-    detail.textContent = "Start focus mode from the desktop app.";
-    remaining.textContent = "—";
-    sites.textContent = "—";
+    remaining.textContent = formatClock(end - Date.now());
+    detail.textContent = blocking
+      ? `Only allowed websites open until ${new Date(end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : "Every website is open during your break.";
+    if (Number.isFinite(start) && end > start) {
+      progress.hidden = false;
+      progress.firstElementChild.style.width = `${Math.min(100, Math.max(0, (Date.now() - start) / (end - start) * 100))}%`;
+    }
   }
 }
 
-function showDisconnected(error = "") {
-  status.textContent = "Desktop disconnected";
-  dot.classList.remove("on");
-  sessionTitle.textContent = "Connect to Whitelist Lock In";
-  detail.textContent = error.includes("native messaging host not found")
-    ? "Install or update Whitelist Lock In to register the browser bridge, then reload this extension."
-    : "The desktop bridge could not be reached. Click Connect to retry.";
-  remaining.textContent = "—";
-  sites.textContent = "—";
-  hint.textContent = error && !error.includes("native messaging host not found") ? error : "If Chrome asks, allow local network access.";
+function render(session, connection) {
+  currentSession = session;
+  statusText.textContent = connection?.transport === "loopback" ? "Connected · local fallback" : "Connected to desktop";
+  connectButton.hidden = true;
+  hint.textContent = "";
+  renderSites(session || {});
+  tick();
+  clearInterval(ticker);
+  ticker = setInterval(tick, 1000);
+}
+
+function showDisconnected(message = "", technical = "") {
+  clearInterval(ticker);
+  currentSession = undefined;
+  statusText.textContent = "Desktop disconnected";
+  setState("", "Not connected");
+  remaining.textContent = "--:--:--";
+  detail.textContent = message || "Click Connect to reach Whitelist Lock In.";
+  progress.hidden = true;
+  sitesCard.hidden = true;
+  hint.textContent = technical;
   connectButton.hidden = false;
-}
-
-function requestNativeSession() {
-  return new Promise((resolve, reject) => {
-    let port;
-    try { port = chrome.runtime.connectNative(nativeHostName); }
-    catch (error) { reject(error); return; }
-    let settled = false;
-    const timeout = setTimeout(() => finish(new Error("Native messaging host timed out.")), 7000);
-    function finish(error, session) {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      try { port.disconnect(); } catch { }
-      if (error) reject(error); else resolve(session);
-    }
-    port.onMessage.addListener(message => message?.error
-      ? finish(new Error(message.detail || message.error))
-      : finish(null, message));
-    port.onDisconnect.addListener(() => {
-      if (!settled) finish(new Error(chrome.runtime.lastError?.message || "Native host disconnected."));
-    });
-    try { port.postMessage({ type: "get-session" }); }
-    catch (error) { finish(error); }
-  });
-}
-
-async function applySession(session, transport) {
-  const state = await chrome.runtime.sendMessage({ type: "session-from-popup", session, transport });
-  if (!state?.connection?.connected) throw new Error(state?.connection?.error || "The browser rules could not be updated.");
-  render(session, state.connection);
 }
 
 async function connect() {
   connectButton.disabled = true;
   connectButton.textContent = "Connecting…";
-  status.textContent = "Connecting to desktop…";
+  statusText.textContent = "Connecting to desktop…";
   try {
-    const session = await requestNativeSession();
-    await applySession(session, "native");
-  } catch (nativeError) {
-    try {
-      const response = await fetch(sessionEndpoint, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
-      if (!response.ok) throw new Error(`Desktop returned ${response.status}`);
-      const session = await response.json();
-      await applySession(session, "loopback");
-    } catch (loopbackError) {
-      showDisconnected(`Native: ${String(nativeError)} · Local fallback: ${String(loopbackError)}`);
-    }
+    const result = await connectToDesktop();
+    render(result.desktopSession, result.connection);
+  } catch (error) {
+    showDisconnected(error.message, error.detail || "");
   } finally {
     connectButton.disabled = false;
     connectButton.textContent = "Connect to desktop";
@@ -109,7 +105,7 @@ async function showLastStatus() {
     if (saved.connection?.connected && Date.now() - saved.connection.checkedAt < 90_000) {
       render(saved.desktopSession, saved.connection);
     } else {
-      showDisconnected(saved.connection?.error || "");
+      await connect();
     }
   } catch { showDisconnected("The extension could not read its connection status."); }
 }

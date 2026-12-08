@@ -6,11 +6,12 @@ import vm from "node:vm";
 const workerSource = await readFile(new URL("../src/FocusGuard.BrowserExtension/service-worker.js", import.meta.url), "utf8");
 
 function createHarness(initialSession, { nativeEnabled = false } = {}) {
-  const state = { rules: [], data: {}, session: initialSession, online: true, nativeEnabled, fetchCount: 0 };
+  const state = { rules: [], data: {}, alarms: {}, badge: "", session: initialSession, online: true, nativeEnabled, fetchCount: 0 };
   const event = () => ({ addListener() {} });
   const chrome = {
     runtime: {
       onInstalled: event(), onStartup: event(), onMessage: event(),
+      getURL: path => `chrome-extension://test-id/${path}`,
       connectNative: () => {
         if (!state.nativeEnabled) throw new Error("Specified native messaging host not found.");
         const messageListeners = [];
@@ -26,7 +27,16 @@ function createHarness(initialSession, { nativeEnabled = false } = {}) {
         };
       }
     },
-    alarms: { onAlarm: event(), create: async () => {}, clear: async () => {} },
+    alarms: {
+      onAlarm: event(),
+      create: (name, info) => { state.alarms[name] = info; },
+      clear: async name => { delete state.alarms[name]; }
+    },
+    action: {
+      setBadgeText: async ({ text }) => { state.badge = text; },
+      setBadgeBackgroundColor: async () => {},
+      setBadgeTextColor: async () => {}
+    },
     declarativeNetRequest: {
       getDynamicRules: async () => state.rules,
       updateDynamicRules: async ({ removeRuleIds, addRules = [] }) => {
@@ -134,4 +144,73 @@ test("inactive session removes the extension's existing dynamic rules", async ()
 
   assert.equal(state.rules.length, 0);
   assert.equal("sessionEndTime" in state.data, false);
+});
+
+test("blocked pages redirect with the original address so the page can name the site", async () => {
+  const { state, firstSync } = createHarness({
+    active: true,
+    endTime: new Date(Date.now() + 60_000).toISOString(),
+    websites: []
+  });
+  await firstSync;
+
+  const redirect = state.rules.find(rule => rule.id === 1).action.redirect;
+  assert.equal(redirect.regexSubstitution, "chrome-extension://test-id/blocked.html#\\0");
+  assert.match(state.badge, /^\d+m$/);
+});
+
+test("pomodoro break lifts the rules and schedules the next change", async () => {
+  const start = Date.now() - 27 * 60_000;
+  const { state, firstSync } = createHarness({
+    active: true,
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(start + 120 * 60_000).toISOString(),
+    breakMode: "pomodoro",
+    workMinutes: 25,
+    breakMinutes: 5,
+    websites: [{ domain: "github.com", includeSubdomains: true }]
+  });
+  await firstSync;
+
+  assert.equal(state.rules.length, 0);
+  assert.equal(state.badge, "BRK");
+  assert.equal(state.alarms["focus-session-change"].when, start + 30 * 60_000);
+});
+
+test("allowance blocks once the allowance is used up", async () => {
+  const start = Date.now() - 12 * 60_000;
+  const { state, firstSync } = createHarness({
+    active: true,
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(start + 60 * 60_000).toISOString(),
+    breakMode: "allowance",
+    allowanceMinutes: 10,
+    websites: [{ domain: "github.com", includeSubdomains: true }]
+  });
+  await firstSync;
+
+  assert.equal(state.rules.length, 2);
+});
+
+test("offline worker keeps following the saved break schedule", async () => {
+  const start = Date.now() - 10 * 60_000;
+  const { state, context, firstSync } = createHarness({
+    active: true,
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(start + 120 * 60_000).toISOString(),
+    breakMode: "pomodoro",
+    workMinutes: 25,
+    breakMinutes: 5,
+    websites: []
+  });
+  await firstSync;
+  assert.equal(state.rules.length, 1);
+
+  // Pretend the saved session started earlier so it is now inside a break, then go offline.
+  state.data.desktopSession = { ...state.data.desktopSession, startTime: new Date(Date.now() - 27 * 60_000).toISOString() };
+  state.online = false;
+  await vm.runInContext("requestSync()", context);
+
+  assert.equal(state.rules.length, 0);
+  assert.equal(state.data.connection.connected, false);
 });

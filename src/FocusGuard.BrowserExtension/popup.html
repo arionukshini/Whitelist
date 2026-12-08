@@ -1,10 +1,35 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Whitelist Lock In</title><link rel="stylesheet" href="popup.css"></head>
-<body><main>
-  <header><span class="mark">W</span><div><strong>Whitelist Lock In</strong><small>FOCUS COMPANION</small></div></header>
-  <section class="status-card"><div class="status-line"><span id="dot" class="dot"></span><span id="status">Checking desktop…</span></div><h1 id="session">Connecting</h1><p id="detail">Syncing your focus session</p></section>
-  <section class="metrics"><div><small>TIME LEFT</small><strong id="remaining">—</strong></div><div><small>ALLOWED SITES</small><strong id="sites">—</strong></div></section>
-  <button id="connect" type="button" hidden>Connect to desktop</button>
-  <footer id="hint">Your desktop app manages website rules.</footer>
-</main><script src="popup.js"></script></body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Whitelist Lock In</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <img src="icons/icon-48.png" alt="">
+      <div><strong>Whitelist Lock In</strong><small id="status">Checking desktop…</small></div>
+    </header>
+
+    <section class="card hero">
+      <span id="state" class="pill"><span class="dot"></span><span id="state-text">Connecting</span></span>
+      <div id="remaining" class="clock">--:--:--</div>
+      <p id="detail" class="muted">Syncing your session…</p>
+      <div id="progress" class="progress" hidden><span></span></div>
+    </section>
+
+    <section id="sites-card" class="card list" hidden>
+      <h2>Allowed websites</h2>
+      <ul id="sites" class="chips"></ul>
+    </section>
+
+    <button id="connect" class="button" type="button" hidden>Connect to desktop</button>
+    <p id="hint" class="hint muted"></p>
+  </main>
+  <script src="connect.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
