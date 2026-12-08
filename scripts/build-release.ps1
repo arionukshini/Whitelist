@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$publishDir = Join-Path $repoRoot "artifacts\publish\win-x64-v2.0.0"
+$publishDir = Join-Path $repoRoot "artifacts\publish\win-x64-v2.1.0"
 $installerDir = Join-Path $repoRoot "artifacts\installer"
-$installerName = "WhitelistLockIn-Setup-2.0.0-x64.exe"
+$installerName = "WhitelistLockIn-Setup-2.1.0-x64.exe"
 $innoCompiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 $publishRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot "artifacts\publish")) + [IO.Path]::DirectorySeparatorChar
 $publishFullPath = [IO.Path]::GetFullPath($publishDir)

@@ -1,5 +1,5 @@
 #define AppName "Whitelist Lock In"
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish\win-x64"
 #endif
@@ -20,7 +20,7 @@ UninstallDisplayIcon={app}\WhitelistLockIn.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.1.0.0
 VersionInfoProductName=Whitelist Lock In
 VersionInfoProductVersion={#AppVersion}
 CloseApplications=yes
@@ -36,6 +36,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
+Root: HKCU; Subkey: "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.whitelistlockin.host"; ValueType: string; ValueName: ""; ValueData: "{app}\NativeMessagingHost.json"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\com.whitelistlockin.host"; ValueType: string; ValueName: ""; ValueData: "{app}\NativeMessagingHost.json"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.whitelistlockin.host"; ValueType: string; ValueName: ""; ValueData: "{app}\NativeMessagingHost.json"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.whitelistlockin.host"; ValueType: string; ValueName: ""; ValueData: "{app}\NativeMessagingHost.json"; Flags: uninsdeletekey
 
@@ -45,4 +47,4 @@ Name: "{autodesktop}\Whitelist Lock In"; Filename: "{app}\WhitelistLockIn.exe"; 
 
 [Run]
 Filename: "{app}\WhitelistLockIn.exe"; Parameters: "--register-native-host"; StatusMsg: "Registering browser integration..."; Flags: runhidden waituntilterminated
-Filename: "{app}\WhitelistLockIn.exe"; Description: "Launch Whitelist Lock In"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\WhitelistLockIn.exe"; Parameters: "--setup-browser"; Description: "Launch Whitelist Lock In and set up the browser extension"; Flags: postinstall nowait skipifsilent

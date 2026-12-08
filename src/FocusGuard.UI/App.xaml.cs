@@ -100,6 +100,8 @@ public partial class App : System.Windows.Application
 
         var viewModel = _serviceProvider.GetRequiredService<MainViewModel>();
         await viewModel.InitializeAsync();
+        if (e.Args.Contains("--setup-browser", StringComparer.OrdinalIgnoreCase) && !viewModel.IsSessionActive)
+            viewModel.NavigateCommand.Execute("Websites");
 
         var window = _serviceProvider.GetRequiredService<MainWindow>();
         window.DataContext = viewModel;
