@@ -24,7 +24,7 @@
         <Style x:Key="CardTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
         <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,0,0,6"/></Style>
         <Style x:Key="Icon" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource IconFont}"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
-        <Style x:Key="Segment" TargetType="Border"><Setter Property="Background" Value="{DynamicResource ElevatedBrush}"/><Setter Property="CornerRadius" Value="999"/><Setter Property="Padding" Value="4"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+        <Style x:Key="Segment" TargetType="Border"><Setter Property="Background" Value="{DynamicResource ElevatedBrush}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="3"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
         <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Width" Value="64"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Margin" Value="8,0"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
 
         <!-- Header step tab. -->
@@ -36,9 +36,9 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="999" Opacity="0"/>
-                            <Border x:Name="Fill" Background="{DynamicResource AccentBrush}" CornerRadius="999" Opacity="0"/>
-                            <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="999" Opacity="0"/>
+                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
+                            <Border x:Name="Fill" Background="{DynamicResource AccentBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
+                            <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -61,12 +61,12 @@
 
         <!-- A list row that highlights on hover. -->
         <Style x:Key="Row" TargetType="Border">
-            <Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="10,8"/><Setter Property="Background" Value="Transparent"/><Setter Property="Margin" Value="0,1"/>
+            <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,8"/><Setter Property="Background" Value="Transparent"/><Setter Property="Margin" Value="0,1"/>
             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger></Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="AppChip">
-            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="999" Padding="6,5,13,5" Margin="0,0,8,8">
+            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{StaticResource PillRadius}" Padding="6,5,13,5" Margin="0,0,8,8">
                 <StackPanel Orientation="Horizontal">
                     <Image Width="20" Height="20" Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" Margin="0,0,7,0"/>
                     <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
@@ -100,7 +100,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Border>
-                <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="999" Padding="11,6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}" ToolTip="Browser extension status">
+                <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="{StaticResource PillRadius}" Padding="11,6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}" ToolTip="Browser extension status">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
                             <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/></DataTrigger></Style.Triggers></Style></Ellipse.Style>
@@ -210,7 +210,7 @@
                                                 <CheckBox IsChecked="{Binding IsSelected}" VerticalContentAlignment="Center">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                        <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource ElevatedBrush}" Padding="5" Margin="2,0,12,0">
+                                                        <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource ElevatedBrush}" Padding="5" Margin="2,0,12,0">
                                                             <Image Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" RenderOptions.BitmapScalingMode="HighQuality"/>
                                                         </Border>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -260,7 +260,7 @@
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <CheckBox IsChecked="{Binding IsSelected}">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource ElevatedBrush}" Margin="2,0,12,0"><TextBlock Text="&#xE774;" Style="{StaticResource Icon}" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLightBrush}"/></Border>
+                                                        <Border Width="32" Height="32" CornerRadius="7" Background="{DynamicResource ElevatedBrush}" Margin="2,0,12,0"><TextBlock Text="&#xE774;" Style="{StaticResource Icon}" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLightBrush}"/></Border>
                                                         <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="11"/></StackPanel>
                                                     </StackPanel>
                                                 </CheckBox>
@@ -283,7 +283,7 @@
                                     <TextBlock Text="Browser extension" Style="{StaticResource CardTitle}"/>
                                     <TextBlock Text="Needed once per browser so website rules can be enforced." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="999" Padding="10,4">
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="{StaticResource PillRadius}" Padding="10,4">
                                     <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Background" Value="{DynamicResource SelectedBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
                                     <TextBlock FontSize="12" FontWeight="SemiBold">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="Not connected"/><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Text" Value="Connected"/><Setter Property="Foreground" Value="{DynamicResource AccentLightBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
@@ -349,7 +349,7 @@
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="999" Margin="0,0,8,8">
+                                            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{StaticResource PillRadius}" Margin="0,0,8,8">
                                                 <RadioButton Style="{StaticResource PillRadio}" Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0" Padding="16,8"/>
                                             </Border>
                                         </DataTemplate>
@@ -371,7 +371,7 @@
                             <StackPanel Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Restart}">
                                 <TextBlock Text="The block stays on until Windows restarts. It's a flexible option when you might need an emergency way out, while still being hard to undo on a whim." Style="{StaticResource Muted}" FontSize="14"/>
                             </StackPanel>
-                            <Border Background="{DynamicResource SelectedBrush}" CornerRadius="12" Padding="14,11" Margin="0,22,0,0">
+                            <Border Background="{DynamicResource SelectedBrush}" CornerRadius="8" Padding="14,11" Margin="0,22,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE823;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentLightBrush}" Margin="0,0,10,0"/>
                                     <TextBlock Text="{Binding DurationPreview}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}" TextWrapping="Wrap"/>
@@ -440,7 +440,7 @@
                             <TextBlock Text="{Binding SummaryBreaks}" Style="{StaticResource Muted}" FontSize="14" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border CornerRadius="12" Padding="14,11" Background="{DynamicResource WarningSurfaceBrush}">
+                    <Border CornerRadius="8" Padding="14,11" Background="{DynamicResource WarningSurfaceBrush}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0"/>
                             <TextBlock Text="{Binding SummaryLock}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -450,9 +450,9 @@
 
                 <!-- Active session -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Session}">
-                    <Border Style="{StaticResource Card}" Padding="34,30" CornerRadius="22">
+                    <Border Style="{StaticResource Card}" Padding="34,30" CornerRadius="14">
                         <StackPanel HorizontalAlignment="Center">
-                            <Border HorizontalAlignment="Center" CornerRadius="999" Padding="13,5">
+                            <Border HorizontalAlignment="Center" CornerRadius="{StaticResource PillRadius}" Padding="13,5">
                                 <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource SelectedBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsOnBreak}" Value="True"><Setter Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0">
