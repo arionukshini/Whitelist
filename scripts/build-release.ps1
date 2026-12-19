@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$publishDir = Join-Path $repoRoot "artifacts\publish\win-x64-v2.1.0"
+$publishDir = Join-Path $repoRoot "artifacts\publish\win-x64-v2.2.0"
 $installerDir = Join-Path $repoRoot "artifacts\installer"
-$installerName = "WhitelistLockIn-Setup-2.1.0-x64.exe"
+$installerName = "WhitelistLockIn-Setup-2.2.0-x64.exe"
 $innoCompiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 $publishRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot "artifacts\publish")) + [IO.Path]::DirectorySeparatorChar
 $publishFullPath = [IO.Path]::GetFullPath($publishDir)
@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $publishFullPath) {
 }
 dotnet publish (Join-Path $repoRoot "src\FocusGuard.UI\FocusGuard.UI.csproj") `
     -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true `
     -p:DebugType=None -p:DebugSymbols=false -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "Release publish failed." }
 
@@ -31,7 +31,7 @@ New-Item -ItemType Directory -Force -Path $nativeHostDir | Out-Null
 Write-Host "Publishing the browser native messaging host..."
 dotnet publish (Join-Path $repoRoot "src\FocusGuard.NativeHost\FocusGuard.NativeHost.csproj") `
     -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true `
     -p:DebugType=None -p:DebugSymbols=false -o $nativeHostDir
 if ($LASTEXITCODE -ne 0) { throw "Native messaging host publish failed." }
 
