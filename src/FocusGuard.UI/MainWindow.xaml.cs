@@ -1,4 +1,4 @@
-﻿using FocusGuard.UI.ViewModels;
+using FocusGuard.UI.ViewModels;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -12,6 +12,8 @@ namespace FocusGuard.UI;
 public partial class MainWindow : Window
 {
     private double _scrollTarget;
+    private double _scrollPosition;
+    private TimeSpan _lastFrame;
     private bool _scrollAnimating;
 
     public MainWindow()
@@ -22,6 +24,8 @@ public partial class MainWindow : Window
         Closed += (_, _) => App.ThemeChanged -= OnThemeChanged;
         DataContextChanged += OnDataContextChanged;
         PageScroll.PreviewMouseWheel += OnPageMouseWheel;
+        IsVisibleChanged += (_, _) => UpdateShownState();
+        StateChanged += (_, _) => UpdateShownState();
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -30,45 +34,52 @@ public partial class MainWindow : Window
         if (e.NewValue is INotifyPropertyChanged newModel) newModel.PropertyChanged += OnViewModelChanged;
     }
 
+    private void UpdateShownState()
+    {
+        if (DataContext is MainViewModel model) model.IsWindowShown = IsVisible && WindowState != WindowState.Minimized;
+    }
+
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.SelectedSection)) PlayPageTransition();
     }
 
-    /// <summary>Fades and lifts the new page in, and returns the scroll position to the top.</summary>
+    /// <summary>A short fade, starting from the top of the new page.</summary>
     private void PlayPageTransition()
     {
         StopSmoothScroll();
         PageScroll.ScrollToVerticalOffset(0);
-        _scrollTarget = 0;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
-        PageOffset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0.5, 1, TimeSpan.FromMilliseconds(120)));
     }
 
     /// <summary>Eases the page towards the wheel target instead of jumping a fixed number of lines.</summary>
     private void OnPageMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Handled || PageScroll.ScrollableHeight <= 0) return;
-        if (!_scrollAnimating) _scrollTarget = PageScroll.VerticalOffset;
-        _scrollTarget = Math.Clamp(_scrollTarget - e.Delta * 0.9, 0, PageScroll.ScrollableHeight);
+        if (PageScroll.ScrollableHeight <= 0) return;
+        if (!_scrollAnimating) _scrollTarget = _scrollPosition = PageScroll.VerticalOffset;
+        _scrollTarget = Math.Clamp(_scrollTarget - e.Delta, 0, PageScroll.ScrollableHeight);
         e.Handled = true;
         if (_scrollAnimating) return;
         _scrollAnimating = true;
+        _lastFrame = TimeSpan.Zero;
         CompositionTarget.Rendering += OnScrollFrame;
     }
 
     private void OnScrollFrame(object? sender, EventArgs e)
     {
-        var current = PageScroll.VerticalOffset;
-        var distance = _scrollTarget - current;
-        if (Math.Abs(distance) < 0.5)
+        // Rendering can fire more than once per frame; step by elapsed time so speed is the same at any refresh rate.
+        var time = ((RenderingEventArgs)e).RenderingTime;
+        if (time == _lastFrame) return;
+        var elapsed = _lastFrame == TimeSpan.Zero ? 1 / 60d : Math.Min((time - _lastFrame).TotalSeconds, 0.05);
+        _lastFrame = time;
+        _scrollTarget = Math.Min(_scrollTarget, PageScroll.ScrollableHeight);
+        _scrollPosition += (_scrollTarget - _scrollPosition) * (1 - Math.Exp(-18 * elapsed));
+        if (Math.Abs(_scrollTarget - _scrollPosition) < 0.5)
         {
-            PageScroll.ScrollToVerticalOffset(_scrollTarget);
+            _scrollPosition = _scrollTarget;
             StopSmoothScroll();
-            return;
         }
-        PageScroll.ScrollToVerticalOffset(current + distance * 0.2);
+        PageScroll.ScrollToVerticalOffset(_scrollPosition);
     }
 
     private void StopSmoothScroll()

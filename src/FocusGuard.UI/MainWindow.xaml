@@ -2,8 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:FocusGuard.UI.Converters"
-        Title="Whitelist Lock In" Height="780" Width="1080" MinHeight="620" MinWidth="920"
-        Background="{DynamicResource BgBrush}" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Title="Whitelist Lock In" Height="680" Width="820" MinHeight="520" MinWidth="680"
+        Icon="/Assets/WhitelistLockIn.ico"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource InkBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
@@ -11,263 +14,148 @@
         <converters:EqualsToVisibilityConverter x:Key="PageVisibility"/>
         <converters:ExecutableIconConverter x:Key="ExecutableIcon"/>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource PanelBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="{StaticResource CardRadius}"/><Setter Property="Padding" Value="22"/>
-            <Setter Property="Margin" Value="0,0,0,14"/>
+            <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="{StaticResource CardRadius}"/><Setter Property="Padding" Value="20"/>
         </Style>
         <Style x:Key="Muted" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-        <Style x:Key="PageTitle" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-        <Style x:Key="PageSubtitle" TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,4,0,20"/></Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-        <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,0,0,6"/></Style>
-        <Style x:Key="Icon" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource IconFont}"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+        <Style x:Key="PageSubtitle" TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Setter Property="Margin" Value="0,3,0,18"/></Style>
+        <Style x:Key="Heading" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+        <Style x:Key="Icon" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource IconFont}"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style x:Key="Divider" TargetType="Border"><Setter Property="Height" Value="1"/><Setter Property="Background" Value="{DynamicResource BorderBrush}"/><Setter Property="Margin" Value="0,16"/></Style>
         <Style x:Key="Segment" TargetType="Border"><Setter Property="Background" Value="{DynamicResource ElevatedBrush}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="3"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
-        <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Width" Value="64"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Margin" Value="8,0"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+        <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Width" Value="60"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="Margin" Value="8,0"/></Style>
+        <Style x:Key="Row" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,7"/><Setter Property="Background" Value="Transparent"/>
+            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger></Style.Triggers>
+        </Style>
 
-        <!-- Header step tab. -->
         <Style x:Key="TabButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="15,7"/><Setter Property="Margin" Value="1,0"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="13,7"/><Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
-                            <Border x:Name="Fill" Background="{DynamicResource AccentBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
-                            <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
-                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Grid>
+                        <Border x:Name="Fill" Background="Transparent" CornerRadius="{StaticResource PillRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                                <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource InkBrush}"/></Trigger>
                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                <DataTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" EasingFunction="{StaticResource SoftEase}"/></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
-                                <DataTrigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource SoftEase}"/></Storyboard></BeginStoryboard></DataTrigger.ExitActions>
-                                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SecondaryBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
                             </DataTrigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- A list row that highlights on hover. -->
-        <Style x:Key="Row" TargetType="Border">
-            <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,8"/><Setter Property="Background" Value="Transparent"/><Setter Property="Margin" Value="0,1"/>
-            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger></Style.Triggers>
+        <Style x:Key="SettingsTab" TargetType="Button" BasedOn="{StaticResource TabButton}">
+            <Style.Triggers><DataTrigger Binding="{Binding SelectedSection}" Value="Settings"><Setter Property="Foreground" Value="{DynamicResource InkBrush}"/></DataTrigger></Style.Triggers>
         </Style>
 
+        <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
         <DataTemplate x:Key="AppChip">
-            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{StaticResource PillRadius}" Padding="6,5,13,5" Margin="0,0,8,8">
-                <StackPanel Orientation="Horizontal">
-                    <Image Width="20" Height="20" Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" Margin="0,0,7,0"/>
-                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
-                </StackPanel>
-            </Border>
+            <StackPanel Orientation="Horizontal" Margin="0,0,18,8">
+                <Image Width="20" Height="20" Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+            </StackPanel>
         </DataTemplate>
     </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-        <!-- Header: brand, step tabs, live status. -->
-        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="22,12">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="/Assets/WhitelistLockIn.ico" Width="30" Height="30" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Whitelist Lock In" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding ActiveSessionName}" Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
-                    </StackPanel>
-                </StackPanel>
-                <Border Grid.Column="1" Style="{StaticResource Segment}" HorizontalAlignment="Center" Margin="16,0">
-                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource TabButton}" Content="{Binding Label}" Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Key}"
-                                        Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
-                <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="{StaticResource PillRadius}" Padding="11,6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}" ToolTip="Browser extension status">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
-                            <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/></DataTrigger></Style.Triggers></Style></Ellipse.Style>
-                        </Ellipse>
-                        <TextBlock Text="{Binding ExtensionStatusText}" FontSize="12" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,9">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource SettingsTab}" Command="{Binding NavigateCommand}" CommandParameter="Settings" Content="Settings" Margin="0"/>
+                <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource TabButton}" Content="{Binding Label}" Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Key}"
+                                    Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
         </Border>
 
-        <!-- Pages. -->
         <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Focusable="False">
-            <Grid x:Name="PageHost" MaxWidth="880" Margin="32,26,32,20" RenderTransformOrigin=".5,0">
-                <Grid.RenderTransform><TranslateTransform x:Name="PageOffset"/></Grid.RenderTransform>
-
-                <!-- Settings -->
-                <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Settings}">
-                    <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Choose how strict blocking is and what you're told about." Style="{StaticResource PageSubtitle}"/>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Blocking" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Text="When an app that isn't whitelisted is opened:" Style="{StaticResource Muted}" Margin="0,4,0,12"/>
-                            <Border Style="{StaticResource Segment}" IsEnabled="{Binding CanChangeSessionLock}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Blocking" Content="Close it" IsChecked="{Binding BlockingStyleSetting, Converter={StaticResource Equals}, ConverterParameter=Close}"/>
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Blocking" Content="Minimize it" IsChecked="{Binding BlockingStyleSetting, Converter={StaticResource Equals}, ConverterParameter=Minimize}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,20"/>
-                            <CheckBox IsChecked="{Binding PreventEarlyEnd}" IsEnabled="{Binding CanChangeSessionLock}">
-                                <StackPanel><TextBlock Text="Prevent ending sessions early" FontWeight="SemiBold"/><TextBlock Text="Once started, a session runs until its time is up or you restart. Can only be changed between sessions." Style="{StaticResource Muted}" Margin="0,2,0,0"/></StackPanel>
-                            </CheckBox>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Notifications" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Text="Shown from the notification area icon." Style="{StaticResource Muted}" Margin="0,4,0,14"/>
-                            <CheckBox Content="When an app is blocked" IsChecked="{Binding NotifyBlocked}" Margin="0,0,0,10"/>
-                            <CheckBox Content="When a break starts or ends" IsChecked="{Binding NotifyBreaks}" Margin="0,0,0,10"/>
-                            <CheckBox Content="When a session ends" IsChecked="{Binding NotifySessionEnd}"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Appearance" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Text="Follow Windows or pick a theme." Style="{StaticResource Muted}" Margin="0,4,0,12"/>
-                            <Border Style="{StaticResource Segment}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="System" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=System}"/>
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="Light" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=Light}"/>
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="Dark" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=Dark}"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Local data" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Text="Everything stays on this PC. An active session survives closing or restarting the app." Style="{StaticResource Muted}" Margin="0,4,0,8"/>
-                            <TextBlock Text="{Binding DatabaseLocation}" Style="{StaticResource Muted}" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+            <Grid x:Name="PageHost" MaxWidth="720" Margin="30,24">
 
                 <!-- Whitelist -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Whitelist}">
-                    <TextBlock Text="Whitelist" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Only the apps that are checked will be allowed to open." Style="{StaticResource PageSubtitle}"/>
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Grid MaxWidth="320" HorizontalAlignment="Left" Width="300">
-                            <TextBox Text="{Binding ApplicationSearch, UpdateSourceTrigger=PropertyChanged}" Tag="Search apps" Padding="34,0,11,0"/>
-                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" Margin="13,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" FontSize="13"/>
-                        </Grid>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddRunningApplicationsCommand}" ToolTip="Add apps that are open right now">
-                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Foreground="{DynamicResource InkBrush}" Margin="0,0,8,0" FontSize="12"/><TextBlock Text="Add recently opened apps" Foreground="{DynamicResource InkBrush}"/></StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddApplicationCommand}" Margin="0">
-                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" Style="{StaticResource Icon}" Foreground="{DynamicResource InkBrush}" Margin="0,0,8,0" FontSize="12"/><TextBlock Text="Add exe file…" Foreground="{DynamicResource InkBrush}"/></StackPanel>
-                            </Button>
+                    <DockPanel Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryButton}" Content="Add open apps" Command="{Binding AddRunningApplicationsCommand}" ToolTip="Adds the apps you have open right now"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="Browse…" Command="{Binding AddApplicationCommand}" ToolTip="Pick an .exe file" Margin="0"/>
                         </StackPanel>
-                    </Grid>
-                    <Border Style="{StaticResource Card}" Padding="10">
                         <StackPanel>
-                            <Grid Margin="10,4,6,8">
-                                <TextBlock Text="{Binding WhitelistCountText}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Style="{StaticResource GhostButton}" Content="Import…" Command="{Binding ImportWhitelistCommand}" ToolTip="Load a whitelist exported earlier"/>
-                                    <Button Style="{StaticResource GhostButton}" Content="Export…" Command="{Binding ExportWhitelistCommand}" ToolTip="Save the ticked apps and sites to a file"/>
-                                </StackPanel>
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="6,0,6,6"/>
-                            <StackPanel Visibility="{Binding HasNoApplications, Converter={StaticResource BoolToVisibility}}" Margin="0,34" HorizontalAlignment="Center">
-                                <TextBlock Text="&#xE71D;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Your whitelist is empty" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
-                                <TextBlock Text="Open the apps you work with, then choose Add recently opened apps." Style="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                            </StackPanel>
+                            <TextBlock Text="Which apps do you need?" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="Everything else is blocked." Style="{StaticResource Muted}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Card}" Padding="8">
+                        <StackPanel>
+                            <TextBlock Text="No apps yet. Open the ones you work with, then press Add open apps." Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,40" Visibility="{Binding HasNoApplications, Converter={StaticResource BoolToVisibility}}"/>
+                            <DockPanel Margin="2,2,10,6" Visibility="{Binding HasNoApplications, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WhitelistCountText}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <TextBox Text="{Binding ApplicationSearch, UpdateSourceTrigger=PropertyChanged}" Tag="Search" MinHeight="34" MaxWidth="240" HorizontalAlignment="Left" Width="240"/>
+                            </DockPanel>
                             <ItemsControl ItemsSource="{Binding ApplicationView}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource Row}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <CheckBox IsChecked="{Binding IsSelected}" VerticalContentAlignment="Center">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                        <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource ElevatedBrush}" Padding="5" Margin="2,0,12,0">
-                                                            <Image Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                        </Border>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </CheckBox>
-                                                <Button Grid.Column="1" Style="{StaticResource GhostButton}" ToolTip="Remove from list" Command="{Binding DataContext.RemoveApplicationCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Margin="8,0,0,0">
-                                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" FontSize="13"/>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" ToolTip="Remove from list" Command="{Binding DataContext.RemoveApplicationCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11"/>
                                                 </Button>
-                                            </Grid>
+                                                <CheckBox IsChecked="{Binding IsSelected}" ToolTip="{Binding Detail}">
+                                                    <DockPanel>
+                                                        <Image Width="24" Height="24" Margin="2,0,12,0" Source="{Binding Value.ExecutablePath, Converter={StaticResource ExecutableIcon}}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayName, Mode=OneWay}"/><Run Text="{Binding Note, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+                                                    </DockPanel>
+                                                </CheckBox>
+                                            </DockPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" Padding="16">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="Saved setup" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,14,0"/>
-                            <ComboBox Grid.Column="1" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProfile}" ToolTip="Restore a saved selection of apps and websites"/>
-                            <TextBox Grid.Column="2" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" Tag="Setup name" Margin="8,0"/>
-                            <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Save setup" Command="{Binding SaveConfigurationCommand}" Margin="0"/>
-                        </Grid>
-                    </Border>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Saved setup" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,12,0"/>
+                        <ComboBox ItemsSource="{Binding Profiles}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProfile}" Width="170" Margin="0,0,8,0" ToolTip="Load a saved set of apps and websites" Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Delete" Command="{Binding DeleteConfigurationCommand}" Visibility="{Binding HasSelectedProfile, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Save" Command="{Binding SaveConfigurationCommand}" Margin="8,0,0,0" ToolTip="Saves the ticked apps and websites under this name"/>
+                        <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" Tag="Name" MaxLength="120"/>
+                    </DockPanel>
                 </StackPanel>
 
                 <!-- Websites -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Websites}">
-                    <TextBlock Text="Websites" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Only the checked websites will open in browsers with the extension. Whitelist your browser too if you need it." Style="{StaticResource PageSubtitle}"/>
-                    <Border Style="{StaticResource Card}" Padding="16">
+                    <TextBlock Text="Which websites do you need?" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Only matters if you allowed a browser. Skip this if you didn't." Style="{StaticResource PageSubtitle}"/>
+                    <Border Style="{StaticResource Card}" Padding="12">
                         <StackPanel>
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBox x:Name="WebsiteInput" Text="{Binding NewWebsite, UpdateSourceTrigger=PropertyChanged}" Tag="Add a website, for example github.com" KeyDown="WebsiteInput_KeyDown"/>
-                                <Button Grid.Column="1" Content="Add website" Command="{Binding AddWebsiteCommand}" Margin="10,0,0,0"/>
-                            </Grid>
-                            <TextBlock Text="No websites yet. Without any, every web page is blocked during a session." Style="{StaticResource Muted}" Margin="6,10,0,6" Visibility="{Binding HasNoWebsites, Converter={StaticResource BoolToVisibility}}"/>
-                            <ItemsControl ItemsSource="{Binding SelectedWebsites}" Focusable="False">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Add" Command="{Binding AddWebsiteCommand}" Margin="8,0,0,0"/>
+                                <TextBox Text="{Binding NewWebsite, UpdateSourceTrigger=PropertyChanged}" Tag="github.com" KeyDown="WebsiteInput_KeyDown"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding SelectedWebsites}" Focusable="False" Margin="0,8,0,0" Visibility="{Binding HasNoWebsites, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource Row}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                <CheckBox IsChecked="{Binding IsSelected}">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Border Width="32" Height="32" CornerRadius="7" Background="{DynamicResource ElevatedBrush}" Margin="2,0,12,0"><TextBlock Text="&#xE774;" Style="{StaticResource Icon}" HorizontalAlignment="Center" Foreground="{DynamicResource AccentLightBrush}"/></Border>
-                                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="11"/></StackPanel>
-                                                    </StackPanel>
-                                                </CheckBox>
-                                                <Button Grid.Column="1" Style="{StaticResource GhostButton}" ToolTip="Remove website" Command="{Binding DataContext.RemoveWebsiteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-                                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" FontSize="13"/>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" ToolTip="Remove from list" Command="{Binding DataContext.RemoveWebsiteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11"/>
                                                 </Button>
-                                            </Grid>
+                                                <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding DisplayName}" ToolTip="{Binding Detail}"/>
+                                            </DockPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -275,68 +163,40 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Guided extension setup -->
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Text="Browser extension connected." Style="{StaticResource Muted}" Margin="2,14,0,0" Visibility="{Binding IsExtensionConnected, Converter={StaticResource BoolToVisibility}}"/>
+                    <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding IsExtensionConnected, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
                         <StackPanel>
-                            <Grid>
-                                <StackPanel>
-                                    <TextBlock Text="Browser extension" Style="{StaticResource CardTitle}"/>
-                                    <TextBlock Text="Needed once per browser so website rules can be enforced." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
-                                </StackPanel>
-                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="{StaticResource PillRadius}" Padding="10,4">
-                                    <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Background" Value="{DynamicResource SelectedBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
-                                    <TextBlock FontSize="12" FontWeight="SemiBold">
-                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="Not connected"/><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsExtensionConnected}" Value="True"><Setter Property="Text" Value="Connected"/><Setter Property="Foreground" Value="{DynamicResource AccentLightBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                    </TextBlock>
-                                </Border>
-                            </Grid>
-
-                            <Grid Margin="0,18,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource ElevatedBrush}" VerticalAlignment="Top" Margin="0,0,12,12"><TextBlock Text="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="Bold"/></Border>
-                                <TextBlock Grid.Column="1" Style="{StaticResource Muted}" Margin="0,2,0,12"><Run Text="Pick your browser below. Its extensions page opens, along with the extension folder, and the folder path is copied for you." Foreground="{DynamicResource InkBrush}"/></TextBlock>
-                                <Border Grid.Row="1" Width="24" Height="24" CornerRadius="12" Background="{DynamicResource ElevatedBrush}" VerticalAlignment="Top" Margin="0,0,12,12"><TextBlock Text="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="Bold"/></Border>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Muted}" Margin="0,2,0,12"><Run Text="Turn on " Foreground="{DynamicResource InkBrush}"/><Run Text="Developer mode" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/><Run Text=", choose " Foreground="{DynamicResource InkBrush}"/><Run Text="Load unpacked" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/><Run Text=", press Ctrl+V in the folder box and pick Select Folder." Foreground="{DynamicResource InkBrush}"/></TextBlock>
-                                <Border Grid.Row="2" Width="24" Height="24" CornerRadius="12" Background="{DynamicResource ElevatedBrush}" VerticalAlignment="Top" Margin="0,0,12,0"><TextBlock Text="3" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="Bold"/></Border>
-                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Muted}" Margin="0,2,0,0"><Run Text="The extension connects by itself. The badge above turns green within a few seconds." Foreground="{DynamicResource InkBrush}"/></TextBlock>
-                            </Grid>
-
-                            <ItemsControl ItemsSource="{Binding Browsers}" Margin="36,16,0,0" Focusable="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Command="{Binding DataContext.OpenBrowserSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Margin="0,0,8,8">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Image Width="18" Height="18" Source="{Binding ExecutablePath, Converter={StaticResource ExecutableIcon}}" Margin="0,0,8,0"/>
-                                                <TextBlock Foreground="{DynamicResource OnAccentBrush}" VerticalAlignment="Center"><Run Text="Set up in "/><Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Text="No Chrome, Edge, Brave or Vivaldi install was found. Open the folder and load it from your browser's extensions page." Style="{StaticResource Muted}" Margin="36,14,0,8">
-                                <TextBlock.Visibility><Binding Path="HasBrowsers" Converter="{StaticResource BoolToVisibility}" ConverterParameter="Invert"/></TextBlock.Visibility>
-                            </TextBlock>
-                            <StackPanel Orientation="Horizontal" Margin="32,0,0,0">
-                                <Button Style="{StaticResource GhostButton}" Command="{Binding OpenExtensionFolderCommand}">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,7,0" FontSize="12"/><TextBlock Text="Open extension folder" Foreground="{DynamicResource MutedBrush}"/></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource GhostButton}" Command="{Binding RegisterBridgeCommand}" ToolTip="Re-register the native messaging bridge, for example after moving the app">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,7,0" FontSize="12"/><TextBlock Text="{Binding BridgeStatusText}" Foreground="{DynamicResource MutedBrush}"/></StackPanel>
-                                </Button>
-                            </StackPanel>
+                            <TextBlock Text="Browser extension isn't connected" Style="{StaticResource Heading}"/>
+                            <TextBlock Text="Websites are only blocked in browsers that have it. You set it up once:" Style="{StaticResource Muted}" Margin="0,3,0,12"/>
+                            <TextBlock Text="1.  Press your browser below. Its extensions page opens." TextWrapping="Wrap" Margin="0,0,0,5"/>
+                            <TextBlock Text="2.  Turn on Developer mode, then press Load unpacked." TextWrapping="Wrap" Margin="0,0,0,5"/>
+                            <TextBlock Text="3.  Paste the folder path (it's already copied) and press Select Folder." TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <WrapPanel>
+                                <ItemsControl ItemsSource="{Binding Browsers}" Focusable="False" ItemsPanel="{StaticResource Wrap}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.OpenBrowserSetupCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Image Width="18" Height="18" Source="{Binding ExecutablePath, Converter={StaticResource ExecutableIcon}}" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Style="{StaticResource GhostButton}" Content="Open folder" Command="{Binding OpenExtensionFolderCommand}" MinHeight="38"/>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- Duration -->
+                <!-- Duration and breaks -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Duration}">
-                    <TextBlock Text="Duration" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Only allow whitelisted apps until…" Style="{StaticResource PageSubtitle}"/>
-                    <Border Style="{StaticResource Card}" Padding="24">
+                    <TextBlock Text="For how long?" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{Binding DurationPreview}" Style="{StaticResource PageSubtitle}"/>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Border Style="{StaticResource Segment}" Margin="0,0,0,22">
+                            <Border Style="{StaticResource Segment}" Margin="0,0,0,18">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Style="{StaticResource PillRadio}" GroupName="Duration" Content="Timer" IsChecked="{Binding DurationMode, Converter={StaticResource Equals}, ConverterParameter=Timer}"/>
                                     <RadioButton Style="{StaticResource PillRadio}" GroupName="Duration" Content="Until a time" IsChecked="{Binding DurationMode, Converter={StaticResource Equals}, ConverterParameter=Until}"/>
@@ -344,180 +204,147 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Timer}">
-                                <TextBlock Text="QUICK PICK" Style="{StaticResource Label}"/>
-                                <ItemsControl ItemsSource="{Binding DurationPresets}" Focusable="False" Margin="0,2,0,14">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl ItemsSource="{Binding DurationPresets}" Focusable="False" ItemsPanel="{StaticResource Wrap}" Margin="0,0,0,6">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{StaticResource PillRadius}" Margin="0,0,8,8">
-                                                <RadioButton Style="{StaticResource PillRadio}" Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0" Padding="16,8"/>
+                                            <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{StaticResource PillRadius}" Margin="0,0,6,8">
+                                                <RadioButton Style="{StaticResource PillRadio}" Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0"/>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="CUSTOM" Style="{StaticResource Label}"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBox Style="{StaticResource NumberBox}" Width="84" Margin="0,0,10,0" Text="{Binding DurationMinutes, UpdateSourceTrigger=PropertyChanged, Delay=300}"/>
-                                    <TextBlock Text="minutes (1 – 1440)" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="or" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                                    <TextBox Style="{StaticResource NumberBox}" Text="{Binding DurationMinutes, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="4"/>
+                                    <TextBlock Text="minutes" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Until}">
-                                <TextBlock Text="END TIME" Style="{StaticResource Label}"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBox Style="{StaticResource NumberBox}" Width="96" Margin="0,0,10,0" FontSize="16" Text="{Binding UntilTimeText, UpdateSourceTrigger=PropertyChanged}" Tag="17:30"/>
-                                    <TextBlock Text="24-hour time. If it has already passed today, it means tomorrow." Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                </StackPanel>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Until}">
+                                <TextBlock Text="End at" VerticalAlignment="Center"/>
+                                <TextBox Style="{StaticResource NumberBox}" Width="76" Text="{Binding UntilTimeText, UpdateSourceTrigger=PropertyChanged}" Tag="17:30" MaxLength="5"/>
+                                <TextBlock Text="24-hour time" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <StackPanel Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Restart}">
-                                <TextBlock Text="The block stays on until Windows restarts. It's a flexible option when you might need an emergency way out, while still being hard to undo on a whim." Style="{StaticResource Muted}" FontSize="14"/>
-                            </StackPanel>
-                            <Border Background="{DynamicResource SelectedBrush}" CornerRadius="8" Padding="14,11" Margin="0,22,0,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE823;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentLightBrush}" Margin="0,0,10,0"/>
-                                    <TextBlock Text="{Binding DurationPreview}" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
+                            <TextBlock Text="Restarting your computer is the only way to finish." Style="{StaticResource Muted}" Visibility="{Binding DurationMode, Converter={StaticResource PageVisibility}, ConverterParameter=Restart}"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
-
-                <!-- Breaks -->
-                <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Breaks}">
-                    <TextBlock Text="Breaks" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Every app on your computer is allowed during breaks." Style="{StaticResource PageSubtitle}"/>
-                    <Border Style="{StaticResource Card}" Padding="24">
+                    <TextBlock Text="Breaks" Style="{StaticResource Heading}" Margin="2,20,0,10"/>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Border Style="{StaticResource Segment}" Margin="0,0,0,24">
+                            <Border Style="{StaticResource Segment}">
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Breaks" Content="No breaks" IsChecked="{Binding BreakModeSetting, Converter={StaticResource Equals}, ConverterParameter=None}"/>
+                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Breaks" Content="None" IsChecked="{Binding BreakModeSetting, Converter={StaticResource Equals}, ConverterParameter=None}"/>
                                     <RadioButton Style="{StaticResource PillRadio}" GroupName="Breaks" Content="Pomodoro" IsChecked="{Binding BreakModeSetting, Converter={StaticResource Equals}, ConverterParameter=Pomodoro}"/>
-                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Breaks" Content="Allowance" IsChecked="{Binding BreakModeSetting, Converter={StaticResource Equals}, ConverterParameter=Allowance}"/>
+                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="Breaks" Content="Free time first" IsChecked="{Binding BreakModeSetting, Converter={StaticResource Equals}, ConverterParameter=Allowance}"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="Stay blocked for the whole session." Style="{StaticResource Muted}" FontSize="14" Visibility="{Binding BreakModeSetting, Converter={StaticResource PageVisibility}, ConverterParameter=None}"/>
-                            <StackPanel Visibility="{Binding BreakModeSetting, Converter={StaticResource PageVisibility}, ConverterParameter=Pomodoro}">
-                                <WrapPanel>
-                                    <TextBlock Text="Block for" VerticalAlignment="Center" FontSize="14"/>
-                                    <TextBox Style="{StaticResource NumberBox}" Text="{Binding WorkMinutes, UpdateSourceTrigger=PropertyChanged, Delay=300}"/>
-                                    <TextBlock Text="minutes, then allow a" VerticalAlignment="Center" FontSize="14"/>
-                                    <TextBox Style="{StaticResource NumberBox}" Text="{Binding BreakMinutes, UpdateSourceTrigger=PropertyChanged, Delay=300}"/>
-                                    <TextBlock Text="minute break." VerticalAlignment="Center" FontSize="14"/>
-                                </WrapPanel>
-                                <TextBlock Text="The cycle repeats until the session ends." Style="{StaticResource Muted}" Margin="0,12,0,0"/>
-                            </StackPanel>
-                            <StackPanel Visibility="{Binding BreakModeSetting, Converter={StaticResource PageVisibility}, ConverterParameter=Allowance}">
-                                <WrapPanel>
-                                    <TextBlock Text="Allow every app for the first" VerticalAlignment="Center" FontSize="14"/>
-                                    <TextBox Style="{StaticResource NumberBox}" Text="{Binding AllowanceMinutes, UpdateSourceTrigger=PropertyChanged, Delay=300}"/>
-                                    <TextBlock Text="minutes, then start blocking." VerticalAlignment="Center" FontSize="14"/>
-                                </WrapPanel>
-                                <TextBlock Text="Use it to wrap things up before you lock in." Style="{StaticResource Muted}" Margin="0,12,0,0"/>
-                            </StackPanel>
+                            <WrapPanel Margin="0,16,0,0" Visibility="{Binding BreakModeSetting, Converter={StaticResource PageVisibility}, ConverterParameter=Pomodoro}">
+                                <TextBlock Text="Block for" VerticalAlignment="Center"/>
+                                <TextBox Style="{StaticResource NumberBox}" Text="{Binding WorkMinutes, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="3"/>
+                                <TextBlock Text="minutes, then rest for" VerticalAlignment="Center"/>
+                                <TextBox Style="{StaticResource NumberBox}" Text="{Binding BreakMinutes, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="3"/>
+                                <TextBlock Text="minutes" VerticalAlignment="Center"/>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,16,0,0" Visibility="{Binding BreakModeSetting, Converter={StaticResource PageVisibility}, ConverterParameter=Allowance}">
+                                <TextBlock Text="Start blocking after" VerticalAlignment="Center"/>
+                                <TextBox Style="{StaticResource NumberBox}" Text="{Binding AllowanceMinutes, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="3"/>
+                                <TextBlock Text="minutes" VerticalAlignment="Center"/>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- Summary -->
+                <!-- Start -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Start}">
-                    <TextBlock Text="Summary" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Check everything, then start. Once you start, there's no going back." Style="{StaticResource PageSubtitle}"/>
-                    <Border Style="{StaticResource Card}" Padding="26">
-                        <StackPanel>
-                            <TextBlock Text="Only allow" Style="{StaticResource CardTitle}" FontSize="17" Margin="0,0,0,12"/>
-                            <ItemsControl ItemsSource="{Binding SummaryApps}" ItemTemplate="{StaticResource AppChip}" Focusable="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <TextBlock Text="No apps are ticked yet. Go back to Whitelist and choose at least one." Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" Margin="0,0,0,6" Visibility="{Binding HasNoSummaryApps, Converter={StaticResource BoolToVisibility}}"/>
-                            <TextBlock Text="… and Whitelist Lock In itself." Style="{StaticResource Muted}" Margin="2,2,0,0"/>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,20"/>
-                            <TextBlock Text="Websites" Style="{StaticResource CardTitle}" FontSize="17"/>
-                            <TextBlock Text="{Binding SummaryWebsites}" Style="{StaticResource Muted}" FontSize="14" Margin="0,6,0,0"/>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,20"/>
-                            <TextBlock Text="Until" Style="{StaticResource CardTitle}" FontSize="17"/>
-                            <TextBlock Text="{Binding SummaryUntil}" Style="{StaticResource Muted}" FontSize="14" Margin="0,6,0,0"/>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,20"/>
-                            <TextBlock Text="Breaks" Style="{StaticResource CardTitle}" FontSize="17"/>
-                            <TextBlock Text="{Binding SummaryBreaks}" Style="{StaticResource Muted}" FontSize="14" Margin="0,6,0,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Border CornerRadius="8" Padding="14,11" Background="{DynamicResource WarningSurfaceBrush}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0"/>
-                            <TextBlock Text="{Binding SummaryLock}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        </StackPanel>
+                    <TextBlock Text="Ready to start?" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{Binding SummaryLock}" Style="{StaticResource PageSubtitle}"/>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <TextBlock Text="Apps" Style="{StaticResource Muted}" FontSize="14"/>
+                            <StackPanel Grid.Column="1" Margin="0,0,0,8">
+                                <ItemsControl ItemsSource="{Binding SummaryApps}" ItemTemplate="{StaticResource AppChip}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+                                <TextBlock Text="None ticked. Go back to Whitelist and pick at least one." Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding HasNoSummaryApps, Converter={StaticResource BoolToVisibility}}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="1" Text="Websites" Style="{StaticResource Muted}" FontSize="14"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SummaryWebsites}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                            <TextBlock Grid.Row="2" Text="Until" Style="{StaticResource Muted}" FontSize="14"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SummaryUntil}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                            <TextBlock Grid.Row="3" Text="Breaks" Style="{StaticResource Muted}" FontSize="14"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SummaryBreaks}" TextWrapping="Wrap"/>
+                        </Grid>
                     </Border>
                 </StackPanel>
 
                 <!-- Active session -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Session}">
-                    <Border Style="{StaticResource Card}" Padding="34,30" CornerRadius="14">
-                        <StackPanel HorizontalAlignment="Center">
-                            <Border HorizontalAlignment="Center" CornerRadius="{StaticResource PillRadius}" Padding="13,5">
-                                <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource SelectedBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsOnBreak}" Value="True"><Setter Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0">
-                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="&#xE72E;"/><Setter Property="Foreground" Value="{DynamicResource AccentLightBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsOnBreak}" Value="True"><Setter Property="Text" Value="&#xE769;"/><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding ActiveSessionName}" FontWeight="SemiBold" FontSize="13">
-                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentLightBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsOnBreak}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-                            <TextBlock Text="{Binding RemainingText}" FontFamily="{StaticResource DisplayFont}" FontSize="72" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,0" Typography.NumeralAlignment="Tabular"/>
-                            <TextBlock Text="{Binding RemainingCaption}" Style="{StaticResource Muted}" HorizontalAlignment="Center" FontSize="14"/>
-                            <ProgressBar Value="{Binding SessionProgress, Mode=OneWay}" Maximum="100" Width="420" Margin="0,22,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVisibility}}"/>
-                            <TextBlock Text="{Binding SessionStateDetail}" Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,16,0,0" MaxWidth="460"/>
-                        </StackPanel>
-                    </Border>
-                    <UniformGrid Columns="3" Margin="0,0,0,0">
-                        <Border Style="{StaticResource Card}" Margin="0,0,7,14" Padding="18,16">
-                            <StackPanel><TextBlock Text="APPS ALLOWED" Style="{StaticResource Label}"/><TextBlock Text="{Binding SessionApps.Count}" FontSize="24" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/></StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="7,0,7,14" Padding="18,16">
-                            <StackPanel><TextBlock Text="BREAKS" Style="{StaticResource Label}"/><TextBlock Text="{Binding SessionBreaksText}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="7,0,0,14" Padding="18,16">
-                            <StackPanel><TextBlock Text="BLOCKED SO FAR" Style="{StaticResource Label}"/><TextBlock Text="{Binding BlockedCount}" FontSize="24" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/></StackPanel>
-                        </Border>
-                    </UniformGrid>
+                    <TextBlock Text="{Binding ActiveSessionName}" HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,26,0,0">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentLightBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsOnBreak}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding RemainingText}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="64" FontWeight="SemiBold" HorizontalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                    <TextBlock Text="{Binding RemainingCaption}" Style="{StaticResource Muted}" HorizontalAlignment="Center"/>
+                    <ProgressBar Value="{Binding SessionProgress, Mode=OneWay}" Maximum="100" Width="320" Height="6" Margin="0,18,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="{Binding SessionStateDetail}" Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,16,0,30"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Whitelisted apps" Style="{StaticResource CardTitle}" Margin="0,0,0,12"/>
-                            <ItemsControl ItemsSource="{Binding SessionApps}" ItemTemplate="{StaticResource AppChip}" Focusable="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <TextBlock Text="Websites" Style="{StaticResource CardTitle}" Margin="0,12,0,6"/>
-                            <TextBlock Text="{Binding SessionSitesText}" Style="{StaticResource Muted}"/>
+                            <ItemsControl ItemsSource="{Binding SessionApps}" ItemTemplate="{StaticResource AppChip}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+                            <TextBlock Text="{Binding SessionSitesText}" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                            <Border Style="{StaticResource Divider}"/>
+                            <TextBlock Text="{Binding BlockedCountText}" Style="{StaticResource Muted}"/>
                         </StackPanel>
                     </Border>
-                    <Grid Margin="0,2,0,0">
-                        <Button Style="{StaticResource DangerButton}" Content="End session early" Command="{Binding EndSessionCommand}" HorizontalAlignment="Left" Visibility="{Binding CanEndEarly, Converter={StaticResource BoolToVisibility}}"/>
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel.Visibility><Binding Path="CanEndEarly" Converter="{StaticResource BoolToVisibility}" ConverterParameter="Invert"/></StackPanel.Visibility>
-                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
-                            <TextBlock Text="This session is locked until it ends." Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource GhostButton}" Content="End session" Command="{Binding EndSessionCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="16,8" Visibility="{Binding CanEndEarly, Converter={StaticResource BoolToVisibility}}"/>
+                </StackPanel>
+
+                <!-- Settings -->
+                <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource PageVisibility}, ConverterParameter=Settings}">
+                    <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Segment}" IsEnabled="{Binding CanChangeSessionLock}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource PillRadio}" GroupName="Blocking" Content="Close it" IsChecked="{Binding BlockingStyleSetting, Converter={StaticResource Equals}, ConverterParameter=Close}"/>
+                                        <RadioButton Style="{StaticResource PillRadio}" GroupName="Blocking" Content="Minimize it" IsChecked="{Binding BlockingStyleSetting, Converter={StaticResource Equals}, ConverterParameter=Minimize}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="When a blocked app opens" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}"/>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Segment}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="System" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=System}"/>
+                                        <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="Light" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=Light}"/>
+                                        <RadioButton Style="{StaticResource PillRadio}" GroupName="Theme" Content="Dark" IsChecked="{Binding ThemePreference, Converter={StaticResource Equals}, ConverterParameter=Dark}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Theme" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}"/>
+                            <CheckBox Content="Don't let me end sessions early" IsChecked="{Binding PreventEarlyEnd}" IsEnabled="{Binding CanChangeSessionLock}"/>
+                            <CheckBox Content="Show notifications" IsChecked="{Binding ShowNotifications}" Margin="0,14,0,0"/>
+                            <Border Style="{StaticResource Divider}"/>
+                            <DockPanel IsEnabled="{Binding CanChangeSessionLock}">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Import…" Command="{Binding ImportWhitelistCommand}"/>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Export…" Command="{Binding ExportWhitelistCommand}" Margin="0"/>
+                                </StackPanel>
+                                <TextBlock Text="Whitelist file" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </StackPanel>
-                    </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource Muted}" Margin="2,14,0,0"/>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
 
-        <!-- Footer: notice + step navigation. -->
-        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="28,12">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock x:Name="Notice" Text="{Binding NoticeText}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Style="{StaticResource GhostButton}" Content="{Binding BackLabel}" Command="{Binding BackCommand}" MinHeight="38" Padding="16,8" Margin="0,0,8,0" FontWeight="SemiBold"
-                            Visibility="{Binding HasBack, Converter={StaticResource BoolToVisibility}}"/>
-                    <Button Command="{Binding NextCommand}" Margin="0" MinWidth="150" Visibility="{Binding HasNext, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding NextLabel}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold"/>
-                            <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}" Foreground="{DynamicResource OnAccentBrush}" Margin="9,0,0,0" FontSize="11"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,11">
+            <DockPanel MinHeight="38">
+                <Button DockPanel.Dock="Right" Command="{Binding NextCommand}" Content="{Binding NextLabel}" Margin="0" MinWidth="120" Visibility="{Binding HasNext, Converter={StaticResource BoolToVisibility}}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Back" Command="{Binding BackCommand}" Padding="16,8" Margin="0,0,8,0" Visibility="{Binding HasBack, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock Text="{Binding NoticeText}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

@@ -13,10 +13,9 @@
             <Duration x:Key="FastDuration">0:0:0.14</Duration>
             <CubicEase x:Key="SoftEase" EasingMode="EaseOut"/>
 
-            <Style TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
-                <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+            <!-- Keyboard focus only; clicking with the mouse draws no outline. -->
+            <Style x:Key="FocusOutline">
+                <Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border Margin="-3" BorderThickness="2" CornerRadius="10" BorderBrush="{DynamicResource FocusBrush}"/></ControlTemplate></Setter.Value></Setter>
             </Style>
 
             <!-- Buttons: an overlay fades in on hover so every colour variant animates the same way. -->
@@ -25,16 +24,14 @@
                 <Setter Property="Margin" Value="0,0,8,0"/><Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/><Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
                 <Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
-                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}"/>
                 <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Grid x:Name="Root" RenderTransformOrigin=".5,.5">
-                                <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+                            <Grid x:Name="Root">
                                 <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ControlRadius}"/>
                                 <Border x:Name="Shine" Background="{DynamicResource InkBrush}" Opacity="0" CornerRadius="{StaticResource ControlRadius}"/>
-                                <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="{StaticResource ControlRadius}" Opacity="0" Margin="-3"/>
                                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                             </Grid>
                             <ControlTemplate.Triggers>
@@ -42,17 +39,7 @@
                                     <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To=".08" Duration="{StaticResource FastDuration}" EasingFunction="{StaticResource SoftEase}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
                                     <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource SoftEase}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
                                 </Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To=".97" Duration="0:0:0.08"/>
-                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To=".97" Duration="0:0:0.08"/>
-                                    </Storyboard></BeginStoryboard></Trigger.EnterActions>
-                                    <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource SoftEase}"/>
-                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource SoftEase}"/>
-                                    </Storyboard></BeginStoryboard></Trigger.ExitActions>
-                                </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
+                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value=".8"/></Trigger>
                                 <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value=".4"/></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -71,18 +58,17 @@
                 <Setter Property="Background" Value="{DynamicResource DangerBrush}"/><Setter Property="Foreground" Value="White"/>
             </Style>
 
-            <!-- Pill-shaped choice used for step tabs, segmented controls and duration chips. -->
+            <!-- One choice out of a few: segmented controls and duration presets. -->
             <Style x:Key="PillRadio" TargetType="RadioButton">
                 <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Padding" Value="14,7"/><Setter Property="Margin" Value="2,0"/><Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
                             <Grid>
                                 <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
                                 <Border x:Name="Fill" Background="{DynamicResource AccentBrush}" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
-                                <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="{StaticResource PillRadius}" Opacity="0"/>
                                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                             </Grid>
                             <ControlTemplate.Triggers>
@@ -96,7 +82,6 @@
                                     <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18" EasingFunction="{StaticResource SoftEase}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
                                 </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
                                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -107,7 +92,7 @@
             <!-- Rounded check box with an animated tick. -->
             <Style TargetType="CheckBox">
                 <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/><Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="CheckBox">
@@ -116,10 +101,7 @@
                                 <Grid Width="20" Height="20" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                                     <Border x:Name="Box" CornerRadius="5" BorderThickness="1.5" BorderBrush="{DynamicResource ThumbBrush}" Background="{DynamicResource InputBrush}"/>
                                     <Border x:Name="Fill" CornerRadius="5" Background="{DynamicResource AccentBrush}" Opacity="0"/>
-                                    <Path x:Name="Tick" Data="M 4.5 10.2 L 8.3 14 L 15.5 6.4" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0" RenderTransformOrigin=".5,.5">
-                                        <Path.RenderTransform><ScaleTransform x:Name="TickScale" ScaleX=".6" ScaleY=".6"/></Path.RenderTransform>
-                                    </Path>
-                                    <Border x:Name="Ring" CornerRadius="7" BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" Margin="-3" Opacity="0"/>
+                                    <Path x:Name="Tick" Data="M 4.5 10.2 L 8.3 14 L 15.5 6.4" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0"/>
                                 </Grid>
                                 <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                             </Grid>
@@ -129,17 +111,12 @@
                                     <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
                                         <DoubleAnimation Storyboard.TargetName="Tick" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
-                                        <DoubleAnimation Storyboard.TargetName="TickScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude=".5"/></DoubleAnimation.EasingFunction></DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="TickScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude=".5"/></DoubleAnimation.EasingFunction></DoubleAnimation>
                                     </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                     <Trigger.ExitActions><BeginStoryboard><Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
                                         <DoubleAnimation Storyboard.TargetName="Tick" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
-                                        <DoubleAnimation Storyboard.TargetName="TickScale" Storyboard.TargetProperty="ScaleX" To=".6" Duration="0:0:0.12"/>
-                                        <DoubleAnimation Storyboard.TargetName="TickScale" Storyboard.TargetProperty="ScaleY" To=".6" Duration="0:0:0.12"/>
                                     </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                 </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
                                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -160,7 +137,7 @@
                             <Grid>
                                 <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ControlRadius}"/>
                                 <Border x:Name="Ring" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="1.5" CornerRadius="{StaticResource ControlRadius}" Opacity="0"/>
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
                                 <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource MutedBrush}" Margin="{TemplateBinding Padding}" Padding="2,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" Opacity=".8"/>
                             </Grid>
                             <ControlTemplate.Triggers>
@@ -198,7 +175,6 @@
                                 </Grid>
                                 <Popup x:Name="Popup" Placement="Bottom" IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                                     <Border Margin="0,6,0,10" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="5">
-                                        <Border.Effect><DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Opacity=".22"/></Border.Effect>
                                         <ScrollViewer MaxHeight="260" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
                                     </Border>
                                 </Popup>
