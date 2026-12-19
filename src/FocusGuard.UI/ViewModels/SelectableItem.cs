@@ -15,10 +15,12 @@ public sealed class SelectableItem<T> : ObservableObject
     public string DisplayName { get; }
     public string Detail { get; }
 
+    /// <summary>Shown after the name when something needs attention.</summary>
+    public string Note { get; init; } = string.Empty;
+
     public bool IsSelected
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
     }
 }
-

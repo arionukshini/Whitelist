@@ -15,7 +15,7 @@ namespace FocusGuard.UI.ViewModels;
 
 public sealed class MainViewModel : ObservableObject
 {
-    private static readonly string[] Steps = ["Whitelist", "Websites", "Duration", "Breaks", "Start"];
+    private static readonly string[] Steps = ["Whitelist", "Websites", "Duration", "Start"];
 
     private readonly FocusGuardStore _store;
     private readonly ApplicationDiscoveryService _applicationDiscovery;
@@ -30,7 +30,7 @@ public sealed class MainViewModel : ObservableObject
     private string _newWebsite = string.Empty;
     private string _applicationSearch = string.Empty;
     private string _profileName = string.Empty;
-    private string _noticeText = "Tick the apps you need, then continue.";
+    private string _noticeText = string.Empty;
     private string _durationMode = "Timer";
     private int _durationMinutes = 60;
     private string _untilTimeText = DateTime.Now.AddHours(2).ToString("HH:00", CultureInfo.InvariantCulture);
@@ -39,7 +39,11 @@ public sealed class MainViewModel : ObservableObject
     private int _breakMinutes = 5;
     private int _allowanceMinutes = 10;
     private bool? _wasBlocking;
-    private bool _isBridgeRegistered;
+    private string _sectionBeforeSettings = "Whitelist";
+    private DateTimeOffset _noticeSetAt;
+    private bool _isExtensionConnected;
+    private int _ticks;
+    private int _blockedCount;
 
     public MainViewModel(FocusGuardStore store, ApplicationDiscoveryService applicationDiscovery, ProcessEnforcementService enforcement, WebsiteAllowlistServer websiteServer)
     {
@@ -77,14 +81,13 @@ public sealed class MainViewModel : ObservableObject
         BackCommand = new RelayCommand(_ => { Navigate(BackTarget); return Task.CompletedTask; }, _ => BackTarget is not null);
         OpenBrowserSetupCommand = new RelayCommand(parameter => OpenBrowserSetup(parameter as BrowserTarget));
         OpenExtensionFolderCommand = new RelayCommand(_ => OpenExtensionFolder());
-        RegisterBridgeCommand = new RelayCommand(_ => RegisterBridge());
+        DeleteConfigurationCommand = new RelayCommand(_ => DeleteConfigurationAsync());
 
-        Tabs = new[] { "Settings", "Whitelist", "Websites", "Duration", "Breaks", "Start", "Session" }
-            .Select(key => new NavTab(key, key == "Start" ? "Summary" : key))
+        Tabs = Steps.Append("Session")
+            .Select(key => new NavTab(key, key))
             .ToList();
         UpdateTabs();
         foreach (var browser in BrowserSetup.DetectBrowsers()) Browsers.Add(browser);
-        _isBridgeRegistered = NativeMessagingRegistration.IsRegistered;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += async (_, _) => await TickAsync();
@@ -115,7 +118,7 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand BackCommand { get; }
     public RelayCommand OpenBrowserSetupCommand { get; }
     public RelayCommand OpenExtensionFolderCommand { get; }
-    public RelayCommand RegisterBridgeCommand { get; }
+    public RelayCommand DeleteConfigurationCommand { get; }
     public RelayCommand SaveConfigurationCommand { get; }
 
     // ── Navigation ──────────────────────────────────────────────────────────
@@ -126,11 +129,9 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (!SetProperty(ref _selectedSection, value)) return;
-            OnPropertyChanged(nameof(BackLabel));
             OnPropertyChanged(nameof(NextLabel));
             OnPropertyChanged(nameof(HasBack));
             OnPropertyChanged(nameof(HasNext));
-            OnPropertyChanged(nameof(IsStartStep));
             BackCommand.RaiseCanExecuteChanged();
             UpdateTabs();
             if (value == "Start") RaiseSummary();
@@ -143,7 +144,7 @@ public sealed class MainViewModel : ObservableObject
         foreach (var tab in Tabs)
         {
             tab.IsCurrent = tab.Key == _selectedSection;
-            tab.IsVisible = IsSessionActive ? tab.Key is "Session" or "Settings" : tab.Key != "Session";
+            tab.IsVisible = IsSessionActive == (tab.Key == "Session");
         }
     }
 
@@ -152,34 +153,23 @@ public sealed class MainViewModel : ObservableObject
         if (section is null) return;
         if (IsSessionActive && section is not ("Session" or "Settings")) section = "Session";
         if (!IsSessionActive && section == "Session") section = "Start";
+        if (section == "Settings" && SelectedSection != "Settings") _sectionBeforeSettings = SelectedSection;
         SelectedSection = section;
     }
 
-    private string? BackTarget => SelectedSection switch
-    {
-        "Settings" => null,
-        "Session" => null,
-        "Whitelist" => "Settings",
-        _ => Array.IndexOf(Steps, SelectedSection) is > 0 and var index ? Steps[index - 1] : null
-    };
+    private string? BackTarget => Array.IndexOf(Steps, SelectedSection) is > 0 and var index ? Steps[index - 1] : null;
 
-    private string? NextTarget => SelectedSection switch
-    {
-        "Settings" => IsSessionActive ? "Session" : "Whitelist",
-        "Session" or "Start" => null,
-        _ => Array.IndexOf(Steps, SelectedSection) is >= 0 and var index && index < Steps.Length - 1 ? Steps[index + 1] : null
-    };
+    private string? NextTarget => SelectedSection == "Settings"
+        ? IsSessionActive ? "Session" : _sectionBeforeSettings
+        : Array.IndexOf(Steps, SelectedSection) is >= 0 and var index && index < Steps.Length - 1 ? Steps[index + 1] : null;
 
     public bool HasBack => BackTarget is not null;
     public bool HasNext => NextTarget is not null || SelectedSection == "Start";
-    public bool IsStartStep => SelectedSection == "Start";
-    public string BackLabel => BackTarget is null ? string.Empty : $"Change {BackTarget.ToLowerInvariant()}";
     public string NextLabel => SelectedSection switch
     {
-        "Start" => "Start",
-        "Breaks" => "View summary",
-        _ when NextTarget == "Session" => "Back to session",
-        _ => NextTarget is null ? string.Empty : $"Continue to {NextTarget.ToLowerInvariant()}"
+        "Start" => "Start session",
+        "Settings" => "Done",
+        _ => "Continue"
     };
 
     private async Task NextAsync()
@@ -191,7 +181,7 @@ public sealed class MainViewModel : ObservableObject
         }
         if (SelectedSection == "Whitelist" && !SelectedApplications.Any(x => x.IsSelected))
         {
-            NoticeText = "Tick at least one app to whitelist before continuing.";
+            NoticeText = "Tick at least one app first.";
             return;
         }
         if (SelectedSection == "Duration" && DurationError is { } error)
@@ -244,9 +234,11 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public bool NotifyBlocked { get => _preferences.NotifyBlocked; set => SetPreference(value, v => _preferences.NotifyBlocked = v); }
-    public bool NotifySessionEnd { get => _preferences.NotifySessionEnd; set => SetPreference(value, v => _preferences.NotifySessionEnd = v); }
-    public bool NotifyBreaks { get => _preferences.NotifyBreaks; set => SetPreference(value, v => _preferences.NotifyBreaks = v); }
+    public bool ShowNotifications
+    {
+        get => _preferences.NotifyBlocked || _preferences.NotifySessionEnd || _preferences.NotifyBreaks;
+        set => SetPreference(value, v => _preferences.NotifyBlocked = _preferences.NotifySessionEnd = _preferences.NotifyBreaks = v);
+    }
 
     private void SetPreference(bool value, Action<bool> apply, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
@@ -256,7 +248,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public bool CanChangeSessionLock => !IsSessionActive;
-    public string DatabaseLocation => DatabasePaths.DefaultDatabasePath;
+    public string VersionText => $"Version {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
     // ── Whitelist ───────────────────────────────────────────────────────────
 
@@ -267,9 +259,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public int SelectedApplicationCount => SelectedApplications.Count(x => x.IsSelected);
-    public string WhitelistCountText => SelectedApplications.Count == 0
-        ? "No apps yet — add recently opened apps or browse for an .exe."
-        : $"{SelectedApplicationCount} of {SelectedApplications.Count} apps whitelisted";
+    public string WhitelistCountText => $"{SelectedApplicationCount} of {SelectedApplications.Count} allowed";
     public bool HasNoApplications => SelectedApplications.Count == 0;
 
     public string ProfileName
@@ -285,9 +275,13 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!SetProperty(ref _selectedProfile, value)) return;
             ProfileName = value?.Name ?? string.Empty;
+            OnPropertyChanged(nameof(HasSelectedProfile));
             if (value is not null) ApplyProfileSelection(value);
         }
     }
+
+    public bool HasProfiles => Profiles.Count > 0;
+    public bool HasSelectedProfile => _selectedProfile is not null;
 
     // ── Websites ────────────────────────────────────────────────────────────
 
@@ -298,15 +292,11 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public bool HasNoWebsites => SelectedWebsites.Count == 0;
-    public bool IsExtensionConnected => _websiteServer.IsExtensionConnected;
-    public string ExtensionStatusText => IsExtensionConnected
-        ? "Browser extension connected"
-        : !_websiteServer.IsAvailable && !_isBridgeRegistered ? "Browser bridge unavailable" : "Extension not connected";
-    public bool IsBridgeRegistered => _isBridgeRegistered;
-    public bool IsBridgeOptional => !NativeMessagingRegistration.IsHostAvailable;
-    public string BridgeStatusText => _isBridgeRegistered
-        ? "Browser bridge registered"
-        : NativeMessagingRegistration.IsHostAvailable ? "Browser bridge not registered yet" : "Development build — using the local fallback bridge";
+    public bool IsExtensionConnected
+    {
+        get => _isExtensionConnected;
+        private set => SetProperty(ref _isExtensionConnected, value);
+    }
     public bool HasBrowsers => Browsers.Count > 0;
 
     // ── Duration ────────────────────────────────────────────────────────────
@@ -355,7 +345,7 @@ public sealed class MainViewModel : ObservableObject
     public string DurationPreview => DurationMode switch
     {
         "Restart" => "Only whitelisted apps can be used until you restart your computer.",
-        "Until" => UntilTime is { } until ? $"Ends {DescribeDay(until)} at {until:t} · {FormatSpan(until - DateTime.Now)} from now" : "Enter a time in 24-hour format, for example 17:30.",
+        "Until" => UntilTime is { } until ? $"Ends {DescribeDay(until)} at {until:t} · {FormatSpan(until - DateTime.Now)} from now" : "Enter a time like 17:30.",
         _ => $"Ends at {DateTime.Now.AddMinutes(DurationMinutes):t} · {FormatSpan(TimeSpan.FromMinutes(DurationMinutes))}"
     };
 
@@ -391,24 +381,24 @@ public sealed class MainViewModel : ObservableObject
         get
         {
             var sites = SelectedWebsites.Where(x => x.IsSelected).Select(x => x.DisplayName).ToList();
-            return sites.Count == 0 ? "No websites — every web page is blocked in connected browsers." : string.Join(", ", sites);
+            return sites.Count == 0 ? "None. Browsers with the extension can't open any site." : string.Join(", ", sites);
         }
     }
 
     public string SummaryUntil => DurationMode == "Restart"
-        ? "Until you restart your computer."
-        : DurationError ?? $"{FormatSpan(PlannedDuration)} from now, ending {DescribeDay(DateTime.Now + PlannedDuration)} at {DateTime.Now + PlannedDuration:t}.";
+        ? "You restart your computer"
+        : DurationError ?? $"{Capitalize(DescribeDay(DateTime.Now + PlannedDuration))} at {DateTime.Now + PlannedDuration:t} ({FormatSpan(PlannedDuration)})";
 
     public string SummaryBreaks => BreakModeSetting switch
     {
-        "Pomodoro" => $"Block for {WorkMinutes} minutes, then a {BreakMinutes} minute break, repeating.",
-        "Allowance" => $"All apps are allowed for the first {AllowanceMinutes} minutes, then blocking starts.",
-        _ => "No breaks."
+        "Pomodoro" => $"{BreakMinutes} min after every {WorkMinutes} min",
+        "Allowance" => $"Everything is allowed for the first {AllowanceMinutes} min",
+        _ => "None"
     };
 
     public string SummaryLock => PreventEarlyEnd
-        ? "Locked: you will not be able to end this session early."
-        : "You can end this session early from the session screen.";
+        ? "You won't be able to end this session early."
+        : "You can end this session early if you need to.";
 
     private void RaiseSummary()
     {
@@ -435,13 +425,13 @@ public sealed class MainViewModel : ObservableObject
         get
         {
             if (_activeSession is null) return "--:--:--";
-            if (_activeSession.UntilRestart) return (DateTimeOffset.Now - _activeSession.StartTime).ToString(@"hh\:mm\:ss");
+            if (_activeSession.UntilRestart) return FormatClock(DateTimeOffset.Now - _activeSession.StartTime);
             var remaining = _activeSession.EndTime - DateTimeOffset.Now;
-            return (remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining).ToString(remaining.TotalHours >= 24 ? @"d\.hh\:mm\:ss" : @"hh\:mm\:ss");
+            return FormatClock(remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining);
         }
     }
 
-    public string RemainingCaption => _activeSession?.UntilRestart == true ? "elapsed · ends when you restart" : "remaining";
+    public string RemainingCaption => _activeSession?.UntilRestart == true ? "since you started" : "left";
 
     public string SessionStateDetail
     {
@@ -469,18 +459,28 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public bool ShowProgress => _activeSession is { UntilRestart: false };
-    public int BlockedCount => _activeSession?.BlockedApplicationAttempts ?? 0;
-    public string BlockedCountText => BlockedCount == 1 ? "1 app blocked" : $"{BlockedCount} apps blocked";
-    public string SessionBreaksText => _activeSession is null ? string.Empty : FocusSchedule.Describe(_activeSession);
+    public string BlockedCountText => _blockedCount switch
+    {
+        0 => "Nothing blocked yet",
+        1 => "1 app blocked",
+        var count => $"{count} apps blocked"
+    };
     public IReadOnlyList<SelectableItem<ApplicationEntry>> SessionApps => _activeSession is null ? [] : SelectedApplications.Where(x => x.IsSelected).ToList();
     public string SessionSitesText => _activeSession is null || _activeSession.Websites.Count == 0
         ? "No websites allowed"
         : string.Join(", ", _activeSession.Websites.Select(x => x.WebsiteRule.Domain));
 
+    /// <summary>Set by the window; nothing is redrawn while it is hidden or minimized.</summary>
+    public bool IsWindowShown { get; set; }
+
     public string NoticeText
     {
         get => _noticeText;
-        private set => SetProperty(ref _noticeText, value);
+        private set
+        {
+            _noticeSetAt = DateTimeOffset.Now;
+            SetProperty(ref _noticeText, value);
+        }
     }
 
     public string TrayStatusText => _activeSession is null
@@ -499,11 +499,20 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task TickAsync()
     {
-        OnPropertyChanged(nameof(RemainingText));
-        OnPropertyChanged(nameof(SessionProgress));
-        OnPropertyChanged(nameof(ExtensionStatusText));
-        OnPropertyChanged(nameof(IsExtensionConnected));
-        if (SelectedSection == "Duration") OnPropertyChanged(nameof(DurationPreview));
+        if (IsWindowShown)
+        {
+            if (_ticks++ % 5 == 0) IsExtensionConnected = _websiteServer.IsExtensionConnected;
+            if (_noticeText.Length > 0 && DateTimeOffset.Now - _noticeSetAt > TimeSpan.FromSeconds(10)) NoticeText = string.Empty;
+            switch (SelectedSection)
+            {
+                case "Session":
+                    OnPropertyChanged(nameof(RemainingText));
+                    OnPropertyChanged(nameof(SessionProgress));
+                    break;
+                case "Duration": OnPropertyChanged(nameof(DurationPreview)); break;
+                case "Start": OnPropertyChanged(nameof(SummaryUntil)); break;
+            }
+        }
 
         if (_activeSession is null) return;
         var blocking = IsBlockingNow;
@@ -524,7 +533,7 @@ public sealed class MainViewModel : ObservableObject
             if (_activeSession is null && _preferences.NotifySessionEnd)
                 NotificationRequested?.Invoke("Session complete", "Nice work. Every app is available again.");
         }
-        else if (DateTimeOffset.Now.Second % 10 == 0)
+        else if (IsWindowShown && _ticks % 3 == 0)
         {
             await RefreshBlockedCountAsync();
         }
@@ -532,10 +541,10 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RefreshBlockedCountAsync()
     {
-        var latest = await _store.GetActiveSessionAsync();
-        if (latest is null || _activeSession is null || latest.Id != _activeSession.Id) return;
-        _activeSession.BlockedApplicationAttempts = latest.BlockedApplicationAttempts;
-        OnPropertyChanged(nameof(BlockedCount));
+        if (_activeSession is null) return;
+        var count = await _store.GetBlockedApplicationCountAsync(_activeSession.Id);
+        if (_blockedCount == count) return;
+        _blockedCount = count;
         OnPropertyChanged(nameof(BlockedCountText));
     }
 
@@ -544,10 +553,8 @@ public sealed class MainViewModel : ObservableObject
         await _store.CompleteExpiredSessionsAsync();
         var selectedProfileId = _selectedProfile?.Id;
         var savedApplications = await _store.GetApplicationsAsync();
-        var applications = _applicationDiscovery.FilterUserFacingApplications(
-            savedApplications.Where(app => app.Source != ApplicationSource.Legacy || !ApplicationDiscoveryService.IsLegacyBackgroundHelper(app)));
-        ReplaceSelectable(SelectedApplications, applications, ApplicationDiscoveryService.GetDisplayName, DescribeApplicationPath);
-        ReplaceSelectable(SelectedWebsites, await _store.GetWebsitesAsync(), site => site.Domain, site => site.IncludeSubdomains ? "Includes subdomains" : "This domain only");
+        ReplaceSelectable(SelectedApplications, savedApplications.Where(ApplicationDiscoveryService.IsListable).OrderBy(ApplicationDiscoveryService.GetDisplayName, StringComparer.CurrentCultureIgnoreCase), app => app.Id, ApplicationDiscoveryService.GetDisplayName, app => ApplicationDiscoveryService.ResolveCurrentPath(app.ExecutablePath));
+        ReplaceSelectable(SelectedWebsites, await _store.GetWebsitesAsync(), site => site.Id, site => site.Domain, site => site.IncludeSubdomains ? "Includes subdomains" : "This domain only");
 
         Profiles.Clear();
         foreach (var profile in await _store.GetProfilesAsync()) Profiles.Add(profile);
@@ -556,19 +563,19 @@ public sealed class MainViewModel : ObservableObject
         _activeSession = await _store.GetActiveSessionAsync();
         _selectedProfile = Profiles.FirstOrDefault(profile => profile.Id == (_activeSession?.ProfileId ?? selectedProfileId));
         OnPropertyChanged(nameof(SelectedProfile));
-        ProfileName = _selectedProfile?.Name ?? string.Empty;
         if (_activeSession is not null)
         {
             ApplySessionSelection(_activeSession);
             await _enforcement.StartAsync();
             _wasBlocking = IsBlockingNow;
+            _blockedCount = await _store.GetBlockedApplicationCountAsync(_activeSession.Id);
         }
         else
         {
             _enforcement.Stop();
             _wasBlocking = null;
-            if (_selectedProfile is not null) ApplyProfileSelection(_selectedProfile);
         }
+        SessionResume.Update(_activeSession);
 
         if (wasActive && _activeSession is null && SelectedSection == "Session") SelectedSection = "Whitelist";
         if (!wasActive && _activeSession is not null) SelectedSection = "Session";
@@ -577,10 +584,10 @@ public sealed class MainViewModel : ObservableObject
         foreach (var name in new[]
         {
             nameof(ActiveSessionName), nameof(IsSessionActive), nameof(CanChangeSessionLock), nameof(CanEndEarly), nameof(RemainingText),
-            nameof(RemainingCaption), nameof(SessionStateDetail), nameof(SessionProgress), nameof(ShowProgress), nameof(BlockedCount),
-            nameof(BlockedCountText), nameof(SessionBreaksText), nameof(SessionApps), nameof(SessionSitesText), nameof(IsOnBreak),
-            nameof(HasNoApplications), nameof(HasNoWebsites), nameof(WhitelistCountText), nameof(SelectedApplicationCount),
-            nameof(BackLabel), nameof(NextLabel), nameof(HasBack), nameof(HasNext)
+            nameof(RemainingCaption), nameof(SessionStateDetail), nameof(SessionProgress), nameof(ShowProgress), 
+            nameof(BlockedCountText), nameof(SessionApps), nameof(SessionSitesText), nameof(IsOnBreak),
+            nameof(HasNoApplications), nameof(HasProfiles), nameof(HasSelectedProfile), nameof(HasNoWebsites), nameof(WhitelistCountText), nameof(SelectedApplicationCount),
+            nameof(NextLabel), nameof(HasBack), nameof(HasNext)
         }) OnPropertyChanged(name);
         StartSessionCommand.RaiseCanExecuteChanged();
         EndSessionCommand.RaiseCanExecuteChanged();
@@ -617,8 +624,8 @@ public sealed class MainViewModel : ObservableObject
 
         var added = apps.Count(app => !before.Contains(app.ExecutablePath));
         NoticeText = apps.Count == 0
-            ? "No open apps were found. Use Add exe file to choose one."
-            : added == 0 ? "Your open apps are already in the list." : $"Added {added} recently opened app(s). Tick the ones you need.";
+            ? "No open apps were found. Use Browse to pick one."
+            : added == 0 ? "Your open apps are already listed." : added == 1 ? "Added 1 app." : $"Added {added} apps.";
         await RefreshAsync();
     }
 
@@ -644,7 +651,7 @@ public sealed class MainViewModel : ObservableObject
             SelectedApplications.Where(x => x.IsSelected).Select(x => new WhitelistApp(x.Value.Name, x.Value.ExecutablePath)).ToList(),
             SelectedWebsites.Where(x => x.IsSelected).Select(x => new WhitelistSite(x.Value.Domain, x.Value.IncludeSubdomains)).ToList());
         await File.WriteAllTextAsync(dialog.FileName, JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
-        NoticeText = $"Exported {file.Apps.Count} app(s) and {file.Websites.Count} website(s).";
+        NoticeText = "Whitelist exported.";
     }
 
     private async Task ImportWhitelistAsync()
@@ -678,7 +685,7 @@ public sealed class MainViewModel : ObservableObject
         await RefreshAsync();
         foreach (var app in SelectedApplications) app.IsSelected = appPaths.Contains(app.Value.ExecutablePath);
         foreach (var site in SelectedWebsites) site.IsSelected = domains.Contains(site.Value.Domain);
-        NoticeText = skipped == 0 ? "Whitelist imported." : $"Whitelist imported. {skipped} item(s) were skipped because they are not on this PC.";
+        NoticeText = skipped == 0 ? "Whitelist imported." : $"Whitelist imported. Skipped {skipped} that aren't on this PC.";
     }
 
     private async Task AddWebsiteAsync()
@@ -732,7 +739,7 @@ public sealed class MainViewModel : ObservableObject
         var options = new SessionOptions(PlannedDuration, DurationMode == "Restart", breakMode, WorkMinutes, BreakMinutes, AllowanceMinutes);
         await _store.StartSessionAsync(_selectedProfile?.Id, _selectedProfile?.Name ?? "Focus session", options,
             selectedApplicationIds, SelectedWebsites.Where(x => x.IsSelected).Select(x => x.Value.Id));
-        NoticeText = "Locked in. Only whitelisted apps can be used now.";
+        NoticeText = string.Empty;
         await RefreshAsync();
     }
 
@@ -755,14 +762,14 @@ public sealed class MainViewModel : ObservableObject
             NoticeText = "The browser extension files are missing from this installation.";
             return Task.CompletedTask;
         }
-        if (!_isBridgeRegistered && NativeMessagingRegistration.IsHostAvailable) RegisterBridge();
         try
         {
             if (browser is null) return OpenExtensionFolder();
+            NativeMessagingRegistration.RegisterIfHostIsInstalled();
             BrowserSetup.Open(browser);
-            NoticeText = $"In {browser.Name}: turn on Developer mode, choose Load unpacked, paste the copied folder path (Ctrl+V) and press Select Folder.";
+            NoticeText = "Folder path copied. Follow the steps in your browser.";
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or System.Runtime.InteropServices.ExternalException or IOException or UnauthorizedAccessException)
         {
             NoticeText = $"{browser?.Name ?? "The browser"} could not be opened: {exception.Message}";
         }
@@ -779,27 +786,6 @@ public sealed class MainViewModel : ObservableObject
         try { System.Windows.Clipboard.SetText(BrowserSetup.ExtensionFolder); } catch (System.Runtime.InteropServices.ExternalException) { }
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{BrowserSetup.ExtensionFolder}\"") { UseShellExecute = true });
         NoticeText = "Folder opened and its path copied. Use Load unpacked on your browser's extensions page.";
-        return Task.CompletedTask;
-    }
-
-    private Task RegisterBridge()
-    {
-        try
-        {
-            NativeMessagingRegistration.RegisterInstalledHost();
-            _isBridgeRegistered = NativeMessagingRegistration.IsRegistered;
-            NoticeText = "Browser bridge registered. Reload the extension if it was already loaded.";
-        }
-        catch (FileNotFoundException)
-        {
-            NoticeText = "This development build has no native host; the extension uses the local fallback bridge instead.";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            NoticeText = $"The browser bridge could not be registered: {exception.Message}";
-        }
-        OnPropertyChanged(nameof(IsBridgeRegistered));
-        OnPropertyChanged(nameof(BridgeStatusText));
         return Task.CompletedTask;
     }
 
@@ -841,32 +827,39 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var duplicate = Profiles.FirstOrDefault(profile => profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (duplicate is not null && duplicate.Id != _selectedProfile?.Id)
-        {
-            NoticeText = "A setup already has that name. Select it before saving changes.";
-            return;
-        }
-
+        // Saving under a new name makes a new setup; an existing name is updated.
+        var existing = Profiles.FirstOrDefault(profile => profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         var appIds = SelectedApplications.Where(x => x.IsSelected).Select(x => x.Value.Id).ToArray();
         var websiteIds = SelectedWebsites.Where(x => x.IsSelected).Select(x => x.Value.Id).ToArray();
-        _selectedProfile = _selectedProfile is null
+        _selectedProfile = existing is null
             ? await _store.CreateProfileAsync(name, appIds, websiteIds)
-            : await _store.UpdateProfileAsync(_selectedProfile.Id, name, appIds, websiteIds);
+            : await _store.UpdateProfileAsync(existing.Id, name, appIds, websiteIds);
         NoticeText = $"Saved setup: {name}.";
         await RefreshAsync();
     }
 
-    private void ReplaceSelectable<T>(ObservableCollection<SelectableItem<T>> target, IEnumerable<T> values, Func<T, string> name, Func<T, string> detail)
+    private async Task DeleteConfigurationAsync()
     {
-        var selected = target.Where(x => x.IsSelected).Select(x => x.Detail + "|" + x.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (_selectedProfile is null) return;
+        var name = _selectedProfile.Name;
+        await _store.DeleteProfileAsync(_selectedProfile.Id);
+        _selectedProfile = null;
+        ProfileName = string.Empty;
+        await RefreshAsync();
+        NoticeText = $"Deleted setup: {name}.";
+    }
+
+    private void ReplaceSelectable<T>(ObservableCollection<SelectableItem<T>> target, IEnumerable<T> values, Func<T, int> id, Func<T, string> name, Func<T, string> detail)
+    {
+        var selected = target.Where(x => x.IsSelected).Select(x => id(x.Value)).ToHashSet();
         foreach (var item in target) item.PropertyChanged -= OnItemChanged;
         target.Clear();
         foreach (var value in values)
         {
             var item = new SelectableItem<T>(value, name(value), detail(value))
             {
-                IsSelected = selected.Contains(detail(value) + "|" + name(value))
+                IsSelected = selected.Contains(id(value)),
+                Note = value is ApplicationEntry app && !File.Exists(ApplicationDiscoveryService.ResolveCurrentPath(app.ExecutablePath)) ? "  not installed" : string.Empty
             };
             item.PropertyChanged += OnItemChanged;
             target.Add(item);
@@ -880,12 +873,9 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(WhitelistCountText));
     }
 
-    private static string DescribeApplicationPath(ApplicationEntry app)
-    {
-        var current = ApplicationDiscoveryService.ResolveCurrentPath(app.ExecutablePath);
-        if (!File.Exists(current)) return $"{app.ExecutablePath} · not found on this PC";
-        return current;
-    }
+    private static string Capitalize(string text) => char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
+    private static string FormatClock(TimeSpan span) => $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
 
     private static string FormatSpan(TimeSpan span)
     {

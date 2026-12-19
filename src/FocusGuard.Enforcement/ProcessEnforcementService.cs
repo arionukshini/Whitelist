@@ -4,7 +4,6 @@ using FocusGuard.Infrastructure.Persistence;
 using FocusGuard.Infrastructure.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace FocusGuard.Enforcement;
 
@@ -16,6 +15,11 @@ public enum BlockingStyle
 
 public sealed class ProcessEnforcementService : IDisposable
 {
+    private static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long a blocked app gets to close itself (and offer to save) before it is ended.</summary>
+    private static readonly TimeSpan CloseGracePeriod = TimeSpan.FromSeconds(8);
+
     private static readonly HashSet<string> ProtectedProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass",
@@ -24,19 +28,29 @@ public sealed class ProcessEnforcementService : IDisposable
         "MSBuild", "VBCSCompiler"
     };
 
+    private static readonly string[] ProtectedFolders = new[]
+    {
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps"),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
+    };
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly Timer _timer;
-    private readonly SemaphoreSlim _scanGate = new(1, 1);
+    private readonly int _sessionId;
+    private readonly Dictionary<int, DateTimeOffset> _closing = [];
+    private volatile FocusSession? _active;
     private HashSet<string> _allowedPaths = new(StringComparer.OrdinalIgnoreCase);
-    private bool _running;
+    private int _scanning;
 
     public ProcessEnforcementService(IServiceScopeFactory scopeFactory)
     {
         _scopeFactory = scopeFactory;
-        _timer = new Timer(async _ => await ScanAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        using (var current = Process.GetCurrentProcess()) _sessionId = current.SessionId;
+        _timer = new Timer(_ => Scan(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
-    public bool IsRunning => _running;
+    public bool IsRunning => _active is not null;
 
     /// <summary>Whether apps outside the whitelist are closed or only minimized.</summary>
     public BlockingStyle Style { get; set; } = BlockingStyle.Close;
@@ -44,93 +58,65 @@ public sealed class ProcessEnforcementService : IDisposable
     /// <summary>Raised on a worker thread with the app name each time a non-whitelisted app is closed or minimized.</summary>
     public event Action<string>? ApplicationBlocked;
 
-    public async Task RefreshAsync()
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<FocusGuardStore>();
-        var active = await store.GetActiveSessionAsync();
-        _allowedPaths = active?.Applications
-            .Select(x => x.ApplicationEntry.ExecutablePath)
-            .Where(File.Exists)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-    }
-
     public async Task StartAsync()
     {
-        await RefreshAsync();
-        _running = true;
-        _timer.Change(TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        using var scope = _scopeFactory.CreateScope();
+        var active = await scope.ServiceProvider.GetRequiredService<FocusGuardStore>().GetActiveSessionAsync();
+        if (active is null)
+        {
+            Stop();
+            return;
+        }
+
+        // The session can't change while it runs, so later scans don't need the database.
+        _allowedPaths = active.Applications
+            .Select(x => NormalizePath(x.ApplicationEntry.ExecutablePath))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _active = active;
+        _timer.Change(TimeSpan.Zero, ScanInterval);
     }
 
     public void Stop()
     {
-        _running = false;
+        _active = null;
         _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
-    private async Task ScanAsync()
+    private void Scan()
     {
-        if (!_running || !await _scanGate.WaitAsync(0))
-        {
-            return;
-        }
+        if (Interlocked.Exchange(ref _scanning, 1) == 1) return;
         try
         {
-            if (!_running)
+            var active = _active;
+            if (active is null) return;
+            var now = DateTimeOffset.Now;
+            if (active.EndTime <= now)
             {
+                Stop();
+                return;
+            }
+            if (!FocusSchedule.IsBlocking(active, now))
+            {
+                _closing.Clear();
                 return;
             }
 
-            FocusSession? active;
+            var blocked = new List<string>();
+            var stillOpen = new HashSet<int>();
+            foreach (var app in WindowScanner.GetOpenWindows().GroupBy(window => window.ProcessId))
+            {
+                var name = RestrictIfNeeded(app.Key, app.ToList(), now, stillOpen);
+                if (name is not null) blocked.Add(name);
+            }
+            foreach (var gone in _closing.Keys.Where(id => !stillOpen.Contains(id)).ToList()) _closing.Remove(gone);
+            if (blocked.Count == 0) return;
+
             using (var scope = _scopeFactory.CreateScope())
             {
-                var store = scope.ServiceProvider.GetRequiredService<FocusGuardStore>();
-                active = await store.GetActiveSessionAsync();
+                scope.ServiceProvider.GetRequiredService<FocusGuardStore>()
+                    .RecordBlockedApplicationsAsync(active.Id, blocked.Count).GetAwaiter().GetResult();
             }
-            if (active is null)
-            {
-                Stop();
-                return;
-            }
-
-            if (active.EndTime <= DateTimeOffset.Now)
-            {
-                using var scope = _scopeFactory.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<FocusGuardStore>().CompleteExpiredSessionsAsync();
-                Stop();
-                return;
-            }
-
-            if (!FocusSchedule.IsBlocking(active, DateTimeOffset.Now))
-            {
-                return;
-            }
-
-            _allowedPaths = active.Applications
-                .Select(x => ApplicationDiscoveryService.NormalizeVersionedPath(Path.GetFullPath(x.ApplicationEntry.ExecutablePath)))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var allowed = _allowedPaths;
-            using var currentProcess = Process.GetCurrentProcess();
-            var currentSessionId = currentProcess.SessionId;
-            var blocked = new List<string>();
-            foreach (var process in Process.GetProcesses())
-            {
-                using (process)
-                {
-                    var name = RestrictIfNeeded(process, allowed, currentSessionId);
-                    if (name is not null) blocked.Add(name);
-                }
-            }
-
-            if (blocked.Count > 0)
-            {
-                using (var scope = _scopeFactory.CreateScope())
-                {
-                    var store = scope.ServiceProvider.GetRequiredService<FocusGuardStore>();
-                    foreach (var _ in blocked) await store.RecordBlockedApplicationAsync(active.Id);
-                }
-                foreach (var name in blocked.Distinct(StringComparer.OrdinalIgnoreCase)) ApplicationBlocked?.Invoke(name);
-            }
+            foreach (var name in blocked.Distinct(StringComparer.OrdinalIgnoreCase)) ApplicationBlocked?.Invoke(name);
         }
         catch
         {
@@ -138,49 +124,42 @@ public sealed class ProcessEnforcementService : IDisposable
         }
         finally
         {
-            _scanGate.Release();
+            Volatile.Write(ref _scanning, 0);
         }
     }
 
-    /// <returns>The blocked app's name, or null when the process was left alone.</returns>
-    private string? RestrictIfNeeded(Process process, HashSet<string> allowedPaths, int currentSessionId)
+    /// <returns>The app's name the first time it is blocked, or null when nothing new happened.</returns>
+    private string? RestrictIfNeeded(int processId, IReadOnlyList<OpenWindow> windows, DateTimeOffset now, HashSet<int> stillOpen)
     {
         try
         {
-            if (ProtectedProcessNames.Contains(process.ProcessName) || process.Id == Environment.ProcessId)
-            {
-                return null;
-            }
-
-            var window = process.MainWindowHandle;
-            if (process.SessionId != currentSessionId || window == IntPtr.Zero)
-            {
-                return null;
-            }
+            if (processId == Environment.ProcessId) return null;
+            using var process = Process.GetProcessById(processId);
+            if (process.SessionId != _sessionId || ProtectedProcessNames.Contains(process.ProcessName)) return null;
 
             var path = process.MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(path) || IsProtectedLocation(path))
-            {
-                return null;
-            }
-
-            var fullPath = Path.GetFullPath(path);
-            if (allowedPaths.Contains(ApplicationDiscoveryService.NormalizeVersionedPath(fullPath)) || !ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, fullPath, process.MainWindowTitle))
-            {
-                return null;
-            }
+            if (string.IsNullOrWhiteSpace(path) || ProtectedFolders.Any(folder => IsWithin(path, folder))) return null;
+            if (_allowedPaths.Contains(NormalizePath(path)) || !ApplicationDiscoveryService.IsUserFacingApplication(process.ProcessName, path)) return null;
 
             if (Style == BlockingStyle.Minimize)
             {
-                if (IsIconic(window)) return null;
-                ShowWindow(window, SwMinimize);
-            }
-            else
-            {
-                process.Kill(entireProcessTree: true);
+                var open = windows.Where(window => !window.IsMinimized).ToList();
+                if (open.Count == 0) return null;
+                foreach (var window in open) WindowScanner.Minimize(window.Handle);
+                return ApplicationDiscoveryService.GetFriendlyName(path);
             }
 
-            return ApplicationDiscoveryService.GetFriendlyName(fullPath);
+            stillOpen.Add(processId);
+            if (_closing.TryGetValue(processId, out var askedAt))
+            {
+                // Only this process: apps it launched may be whitelisted themselves.
+                if (now - askedAt >= CloseGracePeriod) process.Kill();
+                return null;
+            }
+
+            _closing[processId] = now;
+            foreach (var window in windows) WindowScanner.RequestClose(window.Handle);
+            return ApplicationDiscoveryService.GetFriendlyName(path);
         }
         catch
         {
@@ -189,37 +168,16 @@ public sealed class ProcessEnforcementService : IDisposable
         }
     }
 
-    private const int SwMinimize = 6;
-
-    [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-    [DllImport("user32.dll")]
-    private static extern bool IsIconic(IntPtr hWnd);
-
-    private static bool IsProtectedLocation(string path)
-    {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        var windowsApps = Path.Combine(programFiles, "WindowsApps");
-        return IsWithin(path, windows)
-            || IsWithin(path, windowsApps)
-            || IsWithin(path, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData))
-            || path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
-            || Path.GetFileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)
-            || (programFilesX86.Length > 0 && IsWithin(path, Path.Combine(programFilesX86, "WindowsApps")));
-    }
+    private static string NormalizePath(string path) =>
+        ApplicationDiscoveryService.NormalizeVersionedPath(Path.GetFullPath(path));
 
     private static bool IsWithin(string path, string root) =>
         !string.IsNullOrWhiteSpace(root) &&
-        (path.Equals(root, StringComparison.OrdinalIgnoreCase)
-         || path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     public void Dispose()
     {
         Stop();
         _timer.Dispose();
-        _scanGate.Dispose();
     }
 }

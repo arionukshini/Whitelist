@@ -182,6 +182,62 @@ public sealed class FocusGuardStoreTests
         }
     }
 
+    [Fact]
+    public async Task BlockedCount_IsReadLiveFromAnotherContext()
+    {
+        var databasePath = CreateDatabasePath();
+        try
+        {
+            await using var uiContext = CreateContext(databasePath);
+            var ui = new FocusGuardStore(uiContext);
+            await ui.InitializeAsync();
+            var app = await ui.AddApplicationAsync("Editor", @"C:\Apps\Editor.exe");
+            var session = await ui.StartSessionAsync(null, "Focus", TimeSpan.FromMinutes(5), [app.Id], []);
+
+            await using (var scanContext = CreateContext(databasePath))
+                await new FocusGuardStore(scanContext).RecordBlockedApplicationsAsync(session.Id, 3);
+
+            Assert.Equal(3, await ui.GetBlockedApplicationCountAsync(session.Id));
+        }
+        finally { DeleteDatabase(databasePath); }
+    }
+
+    [Fact]
+    public async Task AddApplicationAsync_UpdatesTheSavedPathWhenAnAppUpdatesItself()
+    {
+        var databasePath = CreateDatabasePath();
+        try
+        {
+            await using var context = CreateContext(databasePath);
+            var store = new FocusGuardStore(context);
+            await store.InitializeAsync();
+            var before = await store.AddApplicationAsync("Chat", @"C:\Apps\Chat\app-1.0.0\Chat.exe");
+            var after = await store.AddApplicationAsync("Chat", @"C:\Apps\Chat\app-1.1.0\Chat.exe");
+            Assert.Equal(before.Id, after.Id);
+            Assert.Equal(@"C:\Apps\Chat\app-1.1.0\Chat.exe", Assert.Single(await store.GetApplicationsAsync()).ExecutablePath);
+        }
+        finally { DeleteDatabase(databasePath); }
+    }
+
+    [Fact]
+    public async Task DeleteProfileAsync_KeepsSessionsThatUsedIt()
+    {
+        var databasePath = CreateDatabasePath();
+        try
+        {
+            await using var context = CreateContext(databasePath);
+            var store = new FocusGuardStore(context);
+            await store.InitializeAsync();
+            var app = await store.AddApplicationAsync("Editor", @"C:\Apps\Editor.exe");
+            var profile = await store.CreateProfileAsync("Work", [app.Id], []);
+            await store.StartSessionAsync(profile.Id, "Work", TimeSpan.FromMinutes(5), [app.Id], []);
+            await store.DeleteProfileAsync(profile.Id);
+            Assert.Empty(await store.GetProfilesAsync());
+            Assert.NotNull(await store.GetActiveSessionAsync());
+        }
+        finally { DeleteDatabase(databasePath); }
+    }
+
     private static FocusGuardDbContext CreateContext(string path) => new(
         new DbContextOptionsBuilder<FocusGuardDbContext>()
             .UseSqlite($"Data Source={path};Pooling=False")

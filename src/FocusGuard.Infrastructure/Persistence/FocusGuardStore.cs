@@ -1,5 +1,6 @@
 using FocusGuard.Core.Models;
 using FocusGuard.Core.Services;
+using FocusGuard.Infrastructure.Windows;
 using Microsoft.EntityFrameworkCore;
 
 namespace FocusGuard.Infrastructure.Persistence;
@@ -71,17 +72,9 @@ public sealed class FocusGuardStore
             .OrderBy(x => x.Name)
             .ToListAsync();
 
-    public async Task<List<FocusSession>> GetHistoryAsync()
-    {
-        var sessions = await _db.FocusSessions
-            .Where(x => x.Status != FocusSessionStatus.Active)
-            .ToListAsync();
-
-        return sessions
-            .OrderByDescending(x => x.StartTime)
-            .Take(50)
-            .ToList();
-    }
+    /// <summary>Reads the live count; the tracked session would keep returning the value it was loaded with.</summary>
+    public Task<int> GetBlockedApplicationCountAsync(int sessionId) =>
+        _db.FocusSessions.Where(x => x.Id == sessionId).Select(x => x.BlockedApplicationAttempts).FirstOrDefaultAsync();
 
     public Task<FocusSession?> GetActiveSessionAsync() =>
         _db.FocusSessions
@@ -92,12 +85,18 @@ public sealed class FocusGuardStore
     public async Task<ApplicationEntry> AddApplicationAsync(string name, string executablePath, ApplicationSource source = ApplicationSource.UserSelected)
     {
         var path = Path.GetFullPath(executablePath);
-        var normalizedPath = path.Replace('/', '\\');
-        var existing = await _db.Applications.FirstOrDefaultAsync(x => x.ExecutablePath.ToLower() == normalizedPath.ToLower());
+        var key = ApplicationDiscoveryService.NormalizeVersionedPath(path);
+        var existing = (await _db.Applications.ToListAsync())
+            .FirstOrDefault(x => ApplicationDiscoveryService.NormalizeVersionedPath(x.ExecutablePath).Equals(key, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
             existing.Source = source;
-            if (existing.IconPath is null) existing.IconPath = path;
+            if (!existing.ExecutablePath.Equals(path, StringComparison.OrdinalIgnoreCase))
+            {
+                // Same app, updated into a new version folder.
+                existing.ExecutablePath = path;
+                existing.IconPath = path;
+            }
             await _db.SaveChangesAsync();
             return existing;
         }
@@ -192,6 +191,16 @@ public sealed class FocusGuardStore
     public Task<FocusSession> StartSessionAsync(int? profileId, string name, TimeSpan duration, IEnumerable<int> applicationIds, IEnumerable<int> websiteIds) =>
         StartSessionAsync(profileId, name, new SessionOptions(duration), applicationIds, websiteIds);
 
+    public async Task DeleteProfileAsync(int profileId)
+    {
+        var profile = await _db.Profiles.Include(x => x.Applications).Include(x => x.Websites).FirstOrDefaultAsync(x => x.Id == profileId);
+        if (profile is null) return;
+        await _db.FocusSessions.Where(x => x.ProfileId == profileId).LoadAsync();
+        foreach (var session in _db.FocusSessions.Local.Where(x => x.ProfileId == profileId)) session.ProfileId = null;
+        _db.Profiles.Remove(profile);
+        await _db.SaveChangesAsync();
+    }
+
     public async Task<FocusSession> StartSessionAsync(int? profileId, string name, SessionOptions options, IEnumerable<int> applicationIds, IEnumerable<int> websiteIds)
     {
         await CompleteExpiredSessionsAsync();
@@ -225,13 +234,10 @@ public sealed class FocusGuardStore
         return session;
     }
 
-    public async Task RecordBlockedApplicationAsync(int sessionId)
-    {
-        var session = await _db.FocusSessions.FindAsync(sessionId);
-        if (session is null || session.Status != FocusSessionStatus.Active) return;
-        session.BlockedApplicationAttempts++;
-        await _db.SaveChangesAsync();
-    }
+    public Task RecordBlockedApplicationsAsync(int sessionId, int count) =>
+        _db.FocusSessions
+            .Where(x => x.Id == sessionId && x.Status == FocusSessionStatus.Active)
+            .ExecuteUpdateAsync(x => x.SetProperty(y => y.BlockedApplicationAttempts, y => y.BlockedApplicationAttempts + count));
 
     public async Task EndActiveSessionAsync(FocusSessionStatus status = FocusSessionStatus.Cancelled)
     {

@@ -19,69 +19,20 @@ public sealed class ApplicationDiscoveryService
         "explorer", "dwm", "sihost", "RuntimeBroker", "FocusGuard.UI", "WhitelistLockIn", "devenv", "dotnet"
     };
 
-    public IReadOnlyList<ApplicationEntry> DiscoverRunningApplications()
-    {
-        var currentSession = Process.GetCurrentProcess().SessionId;
-
-        return Process.GetProcesses()
-            .Where(process => process.SessionId == currentSession)
+    /// <summary>Finds apps that have an open window right now.</summary>
+    public IReadOnlyList<ApplicationEntry> DiscoverRunningApplications() =>
+        WindowScanner.GetOpenWindows()
+            .Select(window => window.ProcessId)
+            .Distinct()
             .Select(TryCreateEntry)
-            .Where(x => x is not null)
-            .Cast<ApplicationEntry>()
-            .GroupBy(x => x.ExecutablePath, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.First())
-            .OrderBy(x => x.Name)
+            .OfType<ApplicationEntry>()
+            .DistinctBy(entry => NormalizeVersionedPath(entry.ExecutablePath), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-    }
 
-    public IReadOnlyList<ApplicationEntry> FilterUserFacingApplications(IEnumerable<ApplicationEntry> entries)
-    {
-        var visiblePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hiddenRunningPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var process in Process.GetProcesses())
-        {
-            using (process)
-            {
-                try
-                {
-                    var path = process.MainModule?.FileName;
-                    if (string.IsNullOrWhiteSpace(path)) continue;
-                    if (process.MainWindowHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(process.MainWindowTitle))
-                        visiblePaths.Add(path);
-                    else
-                        hiddenRunningPaths.Add(path);
-                }
-                catch { }
-            }
-        }
-
-        return entries
-            .Where(entry => IsUserFacingApplication(entry.Name, entry.ExecutablePath))
-            .Where(entry => !hiddenRunningPaths.Contains(entry.ExecutablePath) || visiblePaths.Contains(entry.ExecutablePath))
-            .ToList();
-    }
-
-    public IReadOnlyList<ApplicationEntry> DiscoverStartMenuApplications()
-    {
-        var roots = new[]
-        {
-            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu)
-        };
-
-        return roots
-            .Where(Directory.Exists)
-            .SelectMany(root => Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories))
-            .Select(path => new ApplicationEntry
-            {
-                Name = Path.GetFileNameWithoutExtension(path),
-                ExecutablePath = path
-            })
-            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.First())
-            .OrderBy(x => x.Name)
-            .ToList();
-    }
+    public static bool IsListable(ApplicationEntry entry) =>
+        IsUserFacingApplication(entry.Name, entry.ExecutablePath)
+        && (entry.Source != ApplicationSource.Legacy || !IsLegacyBackgroundHelper(entry));
 
     public static bool IsUserFacingApplication(string processName, string executablePath, string? windowTitle = null)
     {
@@ -179,28 +130,14 @@ public sealed class ApplicationDiscoveryService
         return weak && File.Exists(current) ? GetFriendlyName(current) : entry.Name;
     }
 
-    private static ApplicationEntry? TryCreateEntry(Process process)
+    private static ApplicationEntry? TryCreateEntry(int processId)
     {
         try
         {
-            // Services and Windows shell components do not belong in a focus allowlist.
-            if (process.MainWindowHandle == IntPtr.Zero || string.IsNullOrWhiteSpace(process.MainWindowTitle))
-            {
-                return null;
-            }
-
+            using var process = Process.GetProcessById(processId);
             var path = process.MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(path) || !IsUserFacingApplication(process.ProcessName, path))
-            {
-                return null;
-            }
-
-            return new ApplicationEntry
-            {
-                Name = GetFriendlyName(path),
-                ExecutablePath = path,
-                IconPath = path
-            };
+            if (string.IsNullOrWhiteSpace(path) || !IsUserFacingApplication(process.ProcessName, path)) return null;
+            return new ApplicationEntry { Name = GetFriendlyName(path), ExecutablePath = path, IconPath = path };
         }
         catch
         {

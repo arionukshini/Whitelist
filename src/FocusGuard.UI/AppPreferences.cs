@@ -17,7 +17,6 @@ public sealed class AppPreferences
     public bool NotifyBlocked { get; set; } = true;
     public bool NotifySessionEnd { get; set; } = true;
     public bool NotifyBreaks { get; set; } = true;
-    public bool ExtensionSetupDismissed { get; set; }
 
     public static AppPreferences Load()
     {

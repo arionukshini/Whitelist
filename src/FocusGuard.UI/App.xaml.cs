@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 
 namespace FocusGuard.UI;
@@ -29,9 +28,14 @@ public partial class App : System.Windows.Application
         var uri = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative);
         var next = new ResourceDictionary { Source = uri };
         var dictionaries = Current.Resources.MergedDictionaries;
-        dictionaries.Clear();
-        dictionaries.Add(next);
+        dictionaries[0] = next; // One swap, so the window restyles once.
         ThemeChanged?.Invoke(dark);
+    }
+
+    private static void LogError(Exception exception)
+    {
+        try { File.AppendAllText(Path.Combine(DatabasePaths.ApplicationDataDirectory, "errors.log"), $"{DateTimeOffset.Now:O} {exception}{Environment.NewLine}"); }
+        catch (Exception logException) when (logException is IOException or UnauthorizedAccessException) { }
     }
 
     private static bool IsWindowsLightTheme()
@@ -62,6 +66,13 @@ public partial class App : System.Windows.Application
             }
             return;
         }
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            // A failed click must not take a running session down with it.
+            LogError(args.Exception);
+            args.Handled = true;
+        };
 
         Preferences = AppPreferences.Load();
         ApplyTheme(Preferences.Theme);
@@ -106,18 +117,23 @@ public partial class App : System.Windows.Application
         var window = _serviceProvider.GetRequiredService<MainWindow>();
         window.DataContext = viewModel;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var toldAboutTray = false;
         window.Closing += (_, args) =>
         {
-            if (!_isExiting)
+            if (_isExiting) return;
+            if (!viewModel.IsSessionActive)
             {
-                args.Cancel = true;
-                window.Hide();
-                var text = viewModel.IsSessionActive
-                    ? "Your session keeps running in the background. Open the tray icon to return."
-                    : "Whitelist Lock In is still running in the notification area.";
-                _trayIcon?.ShowBalloonTip(1800, "Whitelist Lock In", text, System.Windows.Forms.ToolTipIcon.Info);
+                // Nothing to enforce, so closing really closes the app.
+                _isExiting = true;
+                return;
             }
+            args.Cancel = true;
+            window.Hide();
+            if (toldAboutTray) return;
+            toldAboutTray = true;
+            _trayIcon?.ShowBalloonTip(1800, "Whitelist Lock In", "Your session keeps running here.", System.Windows.Forms.ToolTipIcon.Info);
         };
+        window.Closed += (_, _) => Shutdown();
 
         var menu = new System.Windows.Forms.ContextMenuStrip
         {
@@ -125,7 +141,7 @@ public partial class App : System.Windows.Application
             ShowCheckMargin = false,
             Padding = new System.Windows.Forms.Padding(6)
         };
-        var menuHeading = new System.Windows.Forms.ToolStripMenuItem("WHITELIST LOCK IN") { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 7, 10, 7) };
+        var menuHeading = new System.Windows.Forms.ToolStripMenuItem("Whitelist Lock In") { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 7, 10, 7) };
         menu.Items.Add(menuHeading);
         var status = new System.Windows.Forms.ToolStripMenuItem(viewModel.TrayStatusText) { Enabled = false, Padding = new System.Windows.Forms.Padding(10, 6, 10, 6) };
         menu.Items.Add(status);
@@ -190,7 +206,7 @@ public partial class App : System.Windows.Application
             }
             catch (ObjectDisposedException) { }
         });
-        window.Show();
+        if (!e.Args.Contains(SessionResume.BackgroundArgument, StringComparer.OrdinalIgnoreCase) || !viewModel.IsSessionActive) window.Show();
     }
 
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)

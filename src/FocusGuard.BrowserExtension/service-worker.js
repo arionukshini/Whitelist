@@ -224,7 +224,10 @@ chrome.runtime.onInstalled.addListener(details => {
   chrome.alarms.create(syncAlarm, { periodInMinutes: 0.5 });
   if (details?.reason === "install" && chrome.tabs?.create) chrome.tabs.create({ url: "welcome.html" });
 });
-chrome.runtime.onStartup.addListener(requestSync);
+chrome.runtime.onStartup.addListener(() => {
+  chrome.alarms.create(syncAlarm, { periodInMinutes: 0.5 });
+  return requestSync();
+});
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "connect-desktop") {
     requestSync().then(async () => sendResponse(await chrome.storage.local.get(["connection", "desktopSession"])))
